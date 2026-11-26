@@ -3,6 +3,7 @@ package dev.vexelray.demo.editor;
 import dev.vexelray.demo.editor.core.Markdown;
 import dev.vexelray.gui.core.Gui;
 import dev.vexelray.gui.core.Node;
+import dev.vexelray.gui.core.NodeEvent;
 import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.core.layout.LayoutEnums.AlignItems;
 import dev.vexelray.gui.core.layout.Length;
@@ -13,7 +14,6 @@ import dev.vexelray.gui.core.text.Span;
 import dev.vexelray.gui.core.text.TextMetrics;
 import dev.vexelray.gui.widget.TextField;
 import dev.vexelray.text.TextLayout;
-import sibarum.atchung.Subscription;
 import sibarum.tactroller.api.Key;
 import sibarum.tactroller.api.Modifier;
 
@@ -49,7 +49,6 @@ final class FormattedView {
 
     private final Gui gui;
     private final Node root;
-    private final Subscription ring;
     private Node page;
     /** The fields on {@link #page}, closed when it goes. */
     private volatile List<TextField> fields = List.of();
@@ -68,23 +67,12 @@ final class FormattedView {
                 .visible(false)
                 .focusRing(FocusRing.NONE);
         // It takes the keyboard in the field's place, and stays lit while the keyboard is in any of its blocks too:
-        // clicking into a paragraph to select in it has not left the document. Focus moving between two of them is a
-        // loss then a gain, so it stays lit.
+        // clicking into a paragraph to select in it has not left the document, and moving between two says nothing.
         gui.focusable(root, true);
-        this.ring = gui.bus().subscribe(gui.focusEvents(), e -> {
-            if (ours(e.nodeId())) {
-                root.border(Length.rem(0.1f), e.gained() ? Look.FOCUS : Look.CARD);
-            }
-        });
-    }
-
-    /** Whether {@code id} is this view or one of the blocks on it. */
-    private boolean ours(long id) {
-        return id == root.id() || fields.stream().anyMatch(f -> f.node().id() == id);
+        gui.hear(root, NodeEvent.FOCUS_WITHIN, e -> root.border(Length.rem(0.1f), e.gained() ? Look.FOCUS : Look.CARD));
     }
 
     void close() {
-        ring.close();
         fields.forEach(TextField::close);
     }
 
