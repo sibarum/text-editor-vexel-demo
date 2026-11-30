@@ -8,7 +8,7 @@ offers is wired in the tree you are reading — and it is a working editor, so i
 whatever you are actually building.
 
 It knows Pontif natively: a `.ptf` file is coloured by the language's own token scan rather than a TextMate grammar
-(`Pontif`, a `Language` it gives the framework's highlighting), through `pontif-tooling` from the sibling `pontif-framework` checkout (branch `v0.2`), which has
+(`Pontif`, a `Language` it gives the framework's highlighting), through `pontif-tooling` from the sibling `pontif-framework` checkout (branch `develop`), which has
 to be `mvn install`ed first. The Run menu runs a `.ptf` file or its project through `pontif run` (*Running things*), a `.ptf` is checked as it
 is typed (*Spans*), its first error underlined and on the status line, and Ctrl+Enter on a name goes to its definition
 or adds its `requires` (*Pontif: Ctrl+Enter*).
