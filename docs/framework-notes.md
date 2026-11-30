@@ -249,7 +249,11 @@ ottermate verb, `pick <path>` or `pick cancel`, for the next request), as the mo
 press; and in a background run never open a native picker at all, answering a cancel and logging why, rather than
 take the person's screen.
 
-## FN-20 · Escape on an open context menu also runs a focused Escape claim under it 🔬
+## FN-20 · Escape on an open context menu also runs a focused Escape claim under it 🔬 (fixed 2026-11-30)
+
+*Fixed in vexelray-gui `a9a2eae6`: `ClaimScope.POPUP` ranks above `FOCUSED` and applies while its node is in the
+tree, and `ContextMenu` and `Select` claim their keys at it while open. Escape on a folder's menu in Open now closes
+the menu alone, and the next Escape leaves Open (checked with ottermate). Kept below as found.*
 
 The navigator's path offers a folder's menu on each folder, and in Open the tree under it claims Escape while focused
 (back to the files). Right-clicking a folder on the path and pressing Escape to dismiss the menu also left Open: the
