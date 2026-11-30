@@ -513,7 +513,7 @@ class ViewTest {
         VexelApplication.frame(shell);
         assertTrue(nav.editing(), "the bar stays, to be put right");
         assertTrue(nav.problemText().startsWith("No such folder"), "and says why, under it");
-        shell.bus().publish(TextField.CHANGED, new TextField.Changed(nav.pathAddress(), "C:\else", 99));
+        shell.bus().publish(TextField.CHANGED, new TextField.Changed(nav.pathAddress(), "C:\\else", 99));
         VexelApplication.frame(shell);
         assertEquals("", nav.problemText(), "gone once the text is not what was refused");
         assertEquals(a, nav.folder());
