@@ -31,6 +31,67 @@ reasons and the full method.
 
 ## Milestones
 
+## The navigator's path · 2026-11-30
+
+The count: 1 finding (FN-20), architectural, and one gap fixed upstream instead of noted: a breadcrumb with a menu on
+each segment and no ellipsis (`Breadcrumb.action`, `hides`, `ellipsis(false)`, vexelray-gui `c0d61dcf`). One slice,
+proposed before its messages and reviewed: the chip, the always-shown path bar and Open's way up became one path of
+breadcrumbs in both modes, typed by its pencil; Open keeps only Recent, with the scratches last in it; every folder has
+one menu wherever it is; and a swap of the folder shown, and Open coming and going, are in the window's history
+(`Placing`). Then the first local install of the native build since, which took six runs.
+
+### The shapes
+
+| | The promise | What happened | How it looked |
+| --- | --- | --- | --- |
+| A popup owns the keys while it is up | A context menu claims Escape while open, and dismissal is claims | A `FOCUSED` claim under it outranks the menu's `VISIBLE` one | Escape on a folder's menu in Open closed the menu and left Open too (FN-20) |
+| One build, every checkout as it is | `local-apps.ps1` builds the stack from the sibling checkouts and installs the apps | Uncommitted work in one checkout (vexelray's `SectionShareTest`, Linux-only, unguarded) stops every app's install, and there is no way to set one test aside | Skipping it took a scratch copy of `build.cmd` |
+| `-Dtest` narrows the tests | Surefire runs what `-Dtest` names | It replaces a module's own includes and executions, so tests set up in their own run break | atchung's LiveSink and vexelray's `TracedRunTest` failed only when one unrelated test was excluded this way |
+| A pushed commit's tests pass | Each commit is tested where it changed | `26d0feeb` changed `TextFaces.standard()` and left `StyledTextTest` expecting the old last family | Found only by the dist build, three days later (`8fcf74c6`) |
+
+### What would stop each
+
+1. While a menu or another popup is open, its claims outrank every claim under it: a popup scope above `FOCUSED`, or
+   the menu holding focus while open (FN-20).
+2. A Linux-only test is guarded as one (`@EnabledOnOs(LINUX)`), as the other OS modules' are, so a Windows build never
+   runs it; and `local-apps.ps1` / `build.cmd` take a named test to leave out of one library's build, passed as
+   `-Dsurefire.excludesFile`, which only adds an exclusion.
+3. The same: setting a test aside is an exclusions file, never `-Dtest`, wherever the stack's scripts do it.
+4. A commit that changes a library's behaviour runs that module's tests before it is committed; the preflight already
+   would have caught it, so the gap is only in the everyday loop.
+
+### My own mistakes
+
+- **I said every test passed when the GUI tests did not compile, and pushed it.** My check grepped for test counts
+  and failures, so `COMPILATION ERROR` never reached me, and the 207 core tests' line read as the whole answer. The
+  broken test was on `develop` for three days, until the install's build hit it (`8791023`). Rule: a test run is
+  read by its `BUILD SUCCESS` or its exit code, never by filtering for failures.
+- **The cause was a regex edit of a Java string with a backslash, a third milestone running.** `"C:\\else"` went
+  through Perl and came out `"C:\else"`, and in the same hour `sed` mangled the paths in a copy of `build.cmd`. The
+  rule from the last two retrospectives stands and I did not keep it: a line with backslashes is changed with the Edit
+  tool, or in PowerShell with a literal string.
+- **`EditorTest`'s `took` clears everything sent, again.** A second `took` after the first saw nothing, the same slip
+  as last milestone. Rule: collect what is wanted from `sent` in one pass, then assert.
+- **I excluded one test by `MAVEN_ARGS=-Dtest=!...`, for every library at once**, and it broke atchung's tests, then
+  `-Dtest` on vexelray alone broke `TracedRunTest`. Two wasted rebuilds of the stack. Rule: shape 3.
+- **An edit left an `if (false) { ... }` in `View.listed`** to get a replacement to apply, caught on reading it back.
+  Rule: when a replacement goes wrong, rewrite the method from the file as it is, not around it.
+- **ottermate's `type` raced the click that opened the field**, so the first refusal check typed into nothing. Rule:
+  `settle` after anything that moves the keyboard, before typing.
+
+### What to keep exactly as it is
+
+- **The proposal before the change**, as CLAUDE.md asks for `Messages`: the review turned "a parent swaps the root"
+  into "a parent browses", which is cheaper to try and easy to change, and kept the undo for the swaps that remain.
+- **One list of a folder's actions** (`Navigator.ROW_MENU`) and one handler (`View.rowChosen`) for the files tree, Open's
+  tree and the path: the person's rule (the same menu wherever a folder is) holds by construction.
+- **`Placing` copying `Moving`**: a change sends a message and the view does what a person would, unrecorded, so
+  undo across a swap waits on the editor's answer like everything else.
+- **The live check finding what the tests could not**: the red ring was a pulse gone before anyone could read it, so
+  the reason became a line under the bar; and the keyboard landed on the pencil after a swap, so it goes to the tree.
+- **Fixing `Breadcrumb` where the gap was**, with its own tests, rather than an ellipsis hidden by hand beside a
+  pencil.
+
 ## Welcome · 2026-11-20
 
 The count: 1 finding (FN-19), architectural, and one gap fixed upstream instead of noted: a main window that starts
