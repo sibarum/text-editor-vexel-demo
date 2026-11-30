@@ -36,6 +36,7 @@ import dev.vexelray.demo.editor.core.Messages.RevealRow;
 import dev.vexelray.demo.editor.core.Messages.Save;
 import dev.vexelray.demo.editor.core.Messages.SaveFailed;
 import dev.vexelray.demo.editor.core.Messages.ScratchMade;
+import dev.vexelray.demo.editor.core.Messages.PathRefused;
 import dev.vexelray.demo.editor.core.Messages.ShowFolder;
 import dev.vexelray.demo.editor.core.Messages.Status;
 import dev.vexelray.demo.editor.core.Messages.Why;
@@ -108,7 +109,7 @@ class EditorTest {
         tick = bus.tick(null).alarm(clock).whenOverdue(Tick.Overdue.FAIL);
         editor = new Editor(tick.inbox("editor"));
         Inbox heard = tick.inbox("heard");
-        for (Topic<?> t : List.of(Messages.SHOW_FOLDER_TOPIC, Messages.ADD_TAB_TOPIC, Messages.FRONT_TAB_TOPIC,
+        for (Topic<?> t : List.of(Messages.SHOW_FOLDER_TOPIC, Messages.PATH_REFUSED_TOPIC, Messages.ADD_TAB_TOPIC, Messages.FRONT_TAB_TOPIC,
                 Messages.CLOSE_TABS_TOPIC, Messages.RETITLE_TOPIC, Messages.CAPTION_TOPIC, Messages.STATUS_TOPIC,
                 Ask.TOPIC, Messages.FLUSH_TOPIC, Messages.SAVE_FAILED_TOPIC, CloseAnswer.TOPIC,
                 Messages.READ_TOPIC, Messages.WRITE_TOPIC, Messages.FIND_TOPIC, Messages.CREATE_TOPIC,
@@ -246,6 +247,51 @@ class EditorTest {
         assertEquals(1, added.size());
         tell(Messages.SAVE_TOPIC, new Save(added.getFirst().id(), "x", true));
         assertTrue(took(Write.class).getFirst().crlf(), "a new file has the line endings its job said");
+    }
+
+    /** A folder the person goes to is a swap the view records; a session's is not. */
+    @Test
+    void aFolderGoneToIsUndoableAndARestoredOneIsNot() {
+        start(recalled(Optional.of(dir), List.of(), Optional.empty(), List.of()));
+        tell(Messages.FOUND_TOPIC, new Found(dir, Why.RESTORE_FOLDER, Kind.FOLDER));
+        assertEquals(List.of(new ShowFolder(dir, false)), took(ShowFolder.class));
+        sent.clear();
+
+        Path other = dir.resolve("other");
+        tell(Messages.GO_TOPIC, new Go(other.toString()));
+        tell(Messages.FOUND_TOPIC, new Found(other, Why.GO, Kind.FOLDER));
+        assertEquals(List.of(new ShowFolder(other, true)), took(ShowFolder.class));
+    }
+
+    /** An undo's Go only shows a folder shown before: not recorded again, and never made where it has gone. */
+    @Test
+    void goingBackShowsTheFolderAndMakesNothing() {
+        showing(dir);
+        Path back = dir.resolve("back");
+        tell(Messages.GO_TOPIC, new Go(back.toString(), false));
+        assertEquals(List.of(new Find(back, Why.GO_BACK)), took(Find.class));
+        tell(Messages.FOUND_TOPIC, new Found(back, Why.GO_BACK, Kind.FOLDER));
+        assertEquals(List.of(new ShowFolder(back, false)), took(ShowFolder.class));
+
+        sent.clear();
+        tell(Messages.FOUND_TOPIC, new Found(back, Why.GO_BACK, Kind.NEW));
+        assertTrue(sent.stream().noneMatch(m -> m instanceof Create), "nothing made where it was");
+        assertTrue(sent.stream().noneMatch(m -> m instanceof PathRefused), "not the path bar's to put right");
+        assertTrue(sent.stream().anyMatch(m -> m instanceof Status st && st.alert()), "said");
+    }
+
+    /** What the path bar asked for and could not have is said, and told to the view so the bar opens again. */
+    @Test
+    void thePathBarsRefusalsAreToldToTheView() {
+        showing(dir);
+        Path nowhere = dir.resolve("no/such/thing.txt");
+        tell(Messages.FOUND_TOPIC, new Found(nowhere, Why.GO, Kind.NOWHERE));
+        assertEquals(1, took(PathRefused.class).size());
+
+        sent.clear();
+        Path file = dir.resolve("a.txt");
+        tell(Messages.FOUND_TOPIC, new Found(file, Why.GO_FOLDER, Kind.FILE));
+        assertEquals(1, took(PathRefused.class).size(), "a file where a folder was asked for");
     }
 
     @Test
@@ -863,7 +909,7 @@ class EditorTest {
         Path a = project.resolve("module/src/A.java");
         tell(Messages.PROJECT_FOUND_TOPIC, new ProjectFound(a, Optional.of(project)));
         List<Object> shown = sent.stream().filter(m -> m instanceof ShowFolder || m instanceof RevealRow).toList();
-        assertEquals(List.of(new ShowFolder(project), new RevealRow(a)), shown);
+        assertEquals(List.of(new ShowFolder(project, true), new RevealRow(a)), shown, "a swap the person asked for");
         assertEquals(project, editor.state().doc().folder());
     }
 
@@ -886,7 +932,7 @@ class EditorTest {
 
         Path outside = dir.getParent().resolve("loose/b.md");
         tell(Messages.PROJECT_FOUND_TOPIC, new ProjectFound(outside, Optional.empty()));
-        assertEquals(List.of(new ShowFolder(outside.getParent())), took(ShowFolder.class));
+        assertEquals(List.of(new ShowFolder(outside.getParent(), true)), took(ShowFolder.class));
     }
 
     // ------------------------------------------------------------------ running

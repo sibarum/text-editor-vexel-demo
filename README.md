@@ -123,14 +123,15 @@ groups the button with other Java programs, and pinning it pins Java. The native
 
 | Keys | Does |
 | --- | --- |
-| Ctrl+L | the path bar: type a folder to show it, a file to open it, a new name to create it; Enter goes |
+| Ctrl+L | the path bar (or the pencil beside the path): type or paste a folder to show it, a file to open it, a new name to create it; Enter goes, Escape puts the path back |
+| Ctrl+O | Open: pick another folder to show (Escape or Ctrl+O again goes back); the folder above on the path does it too, starting there |
 | Ctrl+S | save |
 | Ctrl+W | close the tab (asks if it is unsaved) |
 | Ctrl+Tab, Ctrl+PageDown / Ctrl+Shift+Tab, Ctrl+PageUp | next / previous tab |
 | Ctrl+Shift+E | put the keyboard in the navigator |
 | Ctrl+F | find in the file (Enter / Shift+Enter step, Escape closes) |
 | Ctrl+T | Symbols: find a declaration in the project by name (see below); Enter goes to it, Escape closes |
-| Ctrl+Z / Ctrl+Y | undo / redo |
+| Ctrl+Z / Ctrl+Y | undo / redo, which goes back across a change of the folder shown, and Open coming and going, too |
 | Ctrl+Enter | in a Pontif file: go to the definition of the name at the caret, or add its `requires` |
 | Ctrl+= / Ctrl+- / Ctrl+0 | zoom |
 | Alt+Z | word wrap on or off, in every document (on at start; not kept yet); the View menu's line is ticked while it is on |
@@ -150,7 +151,7 @@ for meanwhile run after (the log says each). To a script the menu is `titlebar-m
 
 **Symbols** (Ctrl+T, or View → Go to symbol…) reads that index. A name field and a list take the files' place in the
 navigator, which turns violet, rim, fill, header and selected row, so it reads at a glance as neither the files
-(neutral) nor Open (teal); the header, with its search icon, stands where the folder chip was. As you type, the list shows the project's declarations whose names fit (`FindSymbols`): an exact match
+(neutral) nor Open (teal); the header, with its search icon, stands where the path was. As you type, the list shows the project's declarations whose names fit (`FindSymbols`): an exact match
 first, then a prefix, a substring, camel humps (`GC` finds `GreetingCard`) and a subsequence, 200 at most. Each row is
 the name over what it is and where. Down moves into the list; Enter, or a click, opens the file with the name selected
 and puts the files back; Ctrl+T again comes back to what was typed. A project not indexed yet says it is being

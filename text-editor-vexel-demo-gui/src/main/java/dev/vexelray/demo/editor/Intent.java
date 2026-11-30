@@ -79,7 +79,13 @@ record Intent(Command command) {
         LEAVE_OPEN {
             @Override
             void on(View view) {
-                view.open(false);
+                view.leaveOpen();
+            }
+        },
+        LEAVE_PATH {
+            @Override
+            void on(View view) {
+                view.leavePath();
             }
         },
         NEW_FILE {

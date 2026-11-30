@@ -28,16 +28,21 @@ final class Landmarks {
     /** The navigator's tree. */
     static final String TREE = "navigator";
 
-    /** The chip saying the folder shown, which switches the navigator to Open and back. */
-    static final String FOLDER = "folder";
+    /**
+     * The navigator's path: the folder shown (in Open, where its tree starts) and the folder above, a button that goes
+     * up into Open; and the pencil beside it, which turns the path into the path bar.
+     */
+    static final String CRUMBS = "crumbs";
+    static final String EDIT_PATH = "edit-path";
+    /** Why the path bar's last Enter was refused, in red under it until its text changes. */
+    static final String PATH_PROBLEM = "path.problem";
 
-    /** Open's recent folders, its way up, and its tree of folders. */
+    /** Open's recent folders (the scratches last, once there is one) and its tree of folders. */
     static final String RECENT = "recent";
-    static final String ANCESTRY = "ancestry";
     static final String PICKER = "picker";
 
-    /** Open's button that shows the scratches' folder; there once there is at least one scratch. */
-    static final String OPEN_SCRATCHES = "open-scratches";
+    /** The scratches' heading, in the path's place while they are laid over the files. */
+    static final String SCRATCH_MODE = "scratches.mode";
 
     /** The scratches' tree, laid over the navigator's by Alt+N, and its New scratch button. */
     static final String SCRATCHES = "scratches";
@@ -54,7 +59,7 @@ final class Landmarks {
     static final String SYMBOL_LIST = "symbols.list";
     static final String SYMBOL_NOTE = "symbols.note";
     static final String INDEX_PROJECT = "symbols.index";
-    /** Symbols' header, in the chip's place while it is up: there and shown only in Symbols. */
+    /** Symbols' header, in the path's place while it is up: there and shown only in Symbols. */
     static final String SYMBOL_MODE = "symbols.mode";
 
     /** Open's picture of a folder, where the editor stands, and its list of the folder's files. */

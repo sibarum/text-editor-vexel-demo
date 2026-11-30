@@ -39,6 +39,9 @@ Its code is on `develop`, to copy from as each piece is rebuilt.
 - [ ] Replace the palette anchors in `Look.java` with the design's, measured in Oklab. See the note in that file
       about which authored colours the construction can reproduce and which have to be declared.
 
+- [ ] A compacted row (`src/main/java`, one row for a chain of lone folders) could let each of its folders be
+      right-clicked on its own, with the same menu as any folder's row. Undecided: try it before keeping it.
+
 ## Later
 
 - [ ] Automation coverage: `--automation=0` (or `-Dautomation=0`) opens a driving socket on a free port and prints it, and the landmarks in `Landmarks.java` are

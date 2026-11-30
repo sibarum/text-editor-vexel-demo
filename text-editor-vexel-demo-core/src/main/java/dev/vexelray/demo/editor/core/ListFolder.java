@@ -51,12 +51,13 @@ public final class ListFolder {
 
     public Listed run(Listing l) {
         // One walk up for the level, then one look per folder for a pom of its own.
-        boolean inProject = Poms.projectOf(l.dir()) != null;
+        Path outermost = Poms.outermostOf(l.dir());
+        boolean inProject = outermost != null;
         List<Item> items = list(l.dir(), inProject, l.compact());
         if (l.foldersOnly()) {
             items = items.stream().filter(Item::folder).toList();
         }
-        return new Listed(l.tree(), l.dir(), l.roots(), inProject, items);
+        return new Listed(l.tree(), l.dir(), l.roots(), inProject, items, java.util.Optional.ofNullable(outermost));
     }
 
     static List<Item> list(Path dir) {

@@ -53,6 +53,7 @@ import dev.vexelray.demo.editor.core.Messages.ScratchFolderWanted;
 import dev.vexelray.demo.editor.core.Messages.ScratchMade;
 import dev.vexelray.demo.editor.core.Messages.ScratchesFound;
 import dev.vexelray.demo.editor.core.Messages.ScratchesWanted;
+import dev.vexelray.demo.editor.core.Messages.PathRefused;
 import dev.vexelray.demo.editor.core.Messages.ShowFolder;
 import dev.vexelray.demo.editor.core.Messages.Declaration;
 import dev.vexelray.demo.editor.core.Messages.Status;
@@ -166,6 +167,12 @@ final class View {
     /** Welcome…, from the View menu: the editor puts Welcome up again. */
     private final Sender<WelcomeAsked> welcomeAsked;
     private final Sender<RevealAsked> revealAsked;
+    /** What an undo or redo of a swap ({@link Placing}) sends, to be heard here. */
+    private final Sender<Placed> placed;
+    /** An undo or redo going back to another folder, whose Open is put back once the folder is shown; or null. */
+    private Placed goingBack;
+    /** Whether Enter in the path bar has asked the editor for something it has not refused or shown yet. */
+    private boolean pathAsked;
     /** How many times git's status has been asked for: an answer to any but the last is stale, and left. */
     private long gitAsked;
     /** How many times Symbols has asked: an answer to any but the last is stale, and left. */
@@ -223,7 +230,8 @@ final class View {
          Sender<ScratchFolderWanted> scratchFolderWanted, Sender<RunsWanted> runsWanted, Sender<RunThis> runThis,
          Sender<WindowCommand> windows, Sender<IndexWanted> indexWanted, Sender<HandTo> handTo,
          Sender<GitStatusWanted> gitStatusWanted, Sender<TreeView.Inks> inks, Sender<SymbolsWanted> symbolsWanted,
-         Sender<RevealAsked> revealAsked, Sender<WelcomeAsked> welcomeAsked) {
+         Sender<RevealAsked> revealAsked, Sender<WelcomeAsked> welcomeAsked, Sender<Placed> placed) {
+        this.placed = placed;
         this.welcomeAsked = welcomeAsked;
         this.symbolsWanted = symbolsWanted;
         this.revealAsked = revealAsked;
@@ -270,6 +278,11 @@ final class View {
                 new Intent(Command.LEAVE_SYMBOLS));
         gui.claim(nav.symbolListNode(), Shortcut.of(Key.ESCAPE), ClaimScope.FOCUSED, intents,
                 new Intent(Command.LEAVE_SYMBOLS));
+        // Escape in the path bar puts the path back; in the scratches' tree, the files.
+        gui.claim(nav.pathNode(), Shortcut.of(Key.ESCAPE), ClaimScope.FOCUSED, intents,
+                new Intent(Command.LEAVE_PATH));
+        gui.claim(nav.scratchTreeNode(), Shortcut.of(Key.ESCAPE), ClaimScope.FOCUSED, intents,
+                new Intent(Command.TOGGLE_SCRATCHES));
     }
 
     /**
@@ -327,13 +340,64 @@ final class View {
 
     // ------------------------------------------------------------------ what the editor says
 
-    /** A folder to show: the navigator shows it, and comes back if it was hidden, which is how a plain window ends. */
+    /**
+     * A folder to show: the navigator shows it, and comes back if it was hidden, which is how a plain window ends. One
+     * the person swapped to goes in the window's history, with the place they left; one an undo went back to has its
+     * Open put back.
+     */
     @Subscribe
     public void showFolder(ShowFolder m) {
+        Path before = nav.folder();
+        boolean wasOpen = nav.opened();
+        if (m.undoable()) {
+            record(before, wasOpen, m.path(), false);
+        }
+        pathAsked = false;
         nav.show(m.path());
         ui.showNavigator(true);
+        if (goingBack != null && goingBack.root().equals(m.path())) {
+            open(goingBack.open());
+            goingBack = null;
+        }
         picture();
         wantRuns();
+    }
+
+    /** What the path bar asked for was refused: the bar, or the path, ringed. The status line has said why. */
+    @Subscribe
+    public void pathRefused(PathRefused m) {
+        if (pathAsked) {
+            pathAsked = false;
+            nav.refused(m.why());
+        }
+    }
+
+    /**
+     * An undo or redo of a swap: the folder it went back to shown again, and Open as it was there; neither recorded,
+     * since the history has its entry already. Another folder is the editor's to show, and Open waits for it.
+     */
+    @Subscribe
+    public void placed(Placed m) {
+        if (!m.root().equals(nav.folder())) {
+            goingBack = m;
+            go.send(new Go(m.root().toString(), false));
+        } else {
+            open(m.open());
+        }
+    }
+
+    /**
+     * Put a change of the folder shown or of Open in the window's history, from where the window was to where it is
+     * now. Not from no folder at all, which there is no going back to, and not a change that changed nothing.
+     */
+    private void record(Path from, boolean wasOpen, Path to, boolean open) {
+        if (from == null || to == null || (from.equals(to) && wasOpen == open)) {
+            return;
+        }
+        History history = gui.history();
+        if (history != null) {
+            history.record(new Placing(from, wasOpen, to, open, placed));
+        }
     }
 
     /** Reveal in navigator, after the project it is in is shown: unfold the tree to the file and ring its row. */
@@ -487,8 +551,10 @@ final class View {
                     index(m.dir(), false);   // and its project's index, which Symbols reads, may have too
                 }
             }
+            nav.around(m);   // which of the path's folders a project is around, for their menus
         } else if (m.tree().equals(nav.picker().treeAddress())) {
             children.send(nav.picker().children(m));
+            nav.around(m);   // in Open, the path ends where its tree starts
         } else if (m.tree().equals(nav.scratchAddress())) {
             children.send(nav.scratchChildren(m));
             nav.scratchListed();
@@ -906,6 +972,10 @@ final class View {
     /** A document's text changed: whether it is now unsaved, and its colours. */
     @Subscribe
     public void fieldChanged(TextField.Changed m) {
+        if (m.field().equals(nav.pathAddress())) {
+            nav.pathEdited(m.text());
+            return;
+        }
         if (m.field().equals(nav.symbolFieldAddress())) {
             askSymbols(m.text());
             return;
@@ -964,6 +1034,12 @@ final class View {
             Made what = nav.naming();
             Path from = nav.namingFrom();
             String text = nav.submitted(m.text());
+            if (text.isEmpty()) {
+                return;
+            }
+            // The bar stays until the editor answers: what it shows ends it, and a refusal rings it.
+            pathAsked = true;
+            nav.submittedBar();
             if (what == Made.FILE || what == Made.FOLDER) {
                 go.send(new Go(text));
             } else {
@@ -1040,28 +1116,16 @@ final class View {
         }
     }
 
-    /** The chip pressed or released: Open, or the files, from Open or from the scratches. */
-    @Subscribe
-    public void chipToggled(Button.Toggled m) {
-        if (!m.button().equals(nav.chipAddress())) {
-            return;
-        }
-        if (!m.pressed() && nav.scratching()) {
-            toggleScratches();
-        } else {
-            open(m.pressed());
-        }
-    }
-
-    /** The scratches pressed in Open: picked. New scratch over the scratches: one made. */
+    /** New scratch over the scratches: one made. Index this project: indexed. The path's pencil: the path bar. */
     @Subscribe
     public void buttonPressed(Button.Pressed m) {
         if (m.button().equals(nav.newScratchAddress())) {
             newScratch();
         } else if (m.button().equals(nav.indexButtonAddress())) {
             indexHere();
-        } else if (m.button().equals(nav.picker().scratchesAddress())) {
-            pick(nav.picker().scratchesFolder());
+        } else if (m.button().equals(nav.editAddress())) {
+            ui.showNavigator(true);
+            nav.beginEdit();
         }
     }
 
@@ -1095,14 +1159,33 @@ final class View {
         }
     }
 
-    /** One of Open's way up: its tree starts there instead. */
+    /**
+     * A folder above on the path: Open, its tree starting there, from the files a change of place the history takes
+     * in; in Open, only a wider start, since that is browsing and nothing changes.
+     */
     @Subscribe
-    public void ancestry(Breadcrumb.Navigated m) {
-        if (m.breadcrumb().equals(nav.picker().ancestryAddress()) && m.item() instanceof Path p) {
-            nav.widen(p);
-            treeHover = null;   // a row of the tree just replaced
-            claimEscape();
-            picture();
+    public void crumbPressed(Breadcrumb.Navigated m) {
+        if (!m.breadcrumb().equals(nav.crumbsAddress()) || !(m.item() instanceof Path p)) {
+            return;
+        }
+        boolean wasOpen = nav.opened();
+        if (!wasOpen) {
+            entering();
+        }
+        nav.openAt(p);
+        treeHover = null;   // a row of the tree just replaced
+        claimEscape();
+        if (!wasOpen) {
+            record(nav.folder(), false, nav.folder(), true);
+        }
+        picture();
+    }
+
+    /** One of the menu actions of a folder on the path: as on its row. */
+    @Subscribe
+    public void crumbChosen(Breadcrumb.Chosen m) {
+        if (m.at().equals(nav.crumbsAddress()) && m.item() instanceof Path p) {
+            rowChosen(m.action(), p, true);
         }
     }
 
@@ -1110,11 +1193,7 @@ final class View {
     @Subscribe
     public void treeChosen(TreeView.Chosen m) {
         if (m.at().equals(nav.picker().treeAddress()) && m.item() instanceof Path p) {
-            if (m.action().equals(Navigator.SHOW)) {
-                pick(p);
-            } else if (m.action().equals(Navigator.COPY_PATH)) {
-                gui.clipboard().set(p.toString());
-            }
+            rowChosen(m.action(), p, true);   // Open's rows are folders, with a folder's menu
             return;
         }
         if (m.at().equals(nav.scratchAddress()) && m.item() instanceof Path p) {
@@ -1131,39 +1210,46 @@ final class View {
             }
             return;
         }
-        if (!m.at().equals(nav.treeAddress()) || !(m.item() instanceof Path p)) {
-            return;
+        if (m.at().equals(nav.treeAddress()) && m.item() instanceof Path p) {
+            rowChosen(m.action(), p, nav.isFolder(p));
         }
-        if (m.action().equals(Navigator.OPEN)) {
+    }
+
+    /**
+     * A folder's or a file's menu action, wherever the row is: the files tree, Open's, or the path. {@code isFolder}: the
+     * row is a folder, so what is made from it is made in it rather than beside it.
+     */
+    private void rowChosen(String action, Path p, boolean isFolder) {
+        if (action.equals(Navigator.OPEN)) {
             open.send(new Open(p, true));
-        } else if (m.action().equals(Navigator.RUN)) {
+        } else if (action.equals(Navigator.RUN)) {
             // Asked about the file alone, so what comes back is what the file itself offers (rowRun).
             rowRun = p;
             runsWanted.send(new RunsWanted(Optional.empty(), Optional.of(p)));
-        } else if (Navigator.OPEN_IN.containsKey(m.action())) {
-            handTo.send(new HandTo(p, nav.isFolder(p), Navigator.OPEN_IN.get(m.action())));
-        } else if (m.action().equals(Navigator.SHOW)) {
+        } else if (Navigator.OPEN_IN.containsKey(action)) {
+            handTo.send(new HandTo(p, isFolder, Navigator.OPEN_IN.get(action)));
+        } else if (action.equals(Navigator.SHOW)) {
             go.send(new Go(p.toString()));
-        } else if (m.action().equals(Navigator.COPY_PATH)) {
+        } else if (action.equals(Navigator.COPY_PATH)) {
             gui.clipboard().set(p.toString());
-        } else if (m.action().equals(Navigator.NEW_FILE) || m.action().equals(Navigator.NEW_FOLDER)) {
+        } else if (action.equals(Navigator.NEW_FILE) || action.equals(Navigator.NEW_FOLDER)) {
             // A file's row names something beside it, in the folder it is in.
-            Path in = nav.isFolder(p) ? p : p.getParent();
-            boolean folder = m.action().equals(Navigator.NEW_FOLDER);
+            Path in = isFolder ? p : p.getParent();
+            boolean folder = action.equals(Navigator.NEW_FOLDER);
             nav.startNew(in, folder);
             ui.status(folder ? "Name the new folder, then Enter" : "Name the new file, then Enter", false);
-        } else if (m.action().equals(Navigator.NEW_PROJECT)) {
+        } else if (action.equals(Navigator.NEW_PROJECT)) {
             nav.startNew(p, Made.PROJECT, "new-project", null);
             ui.status("Name the new project, then Enter", false);
-        } else if (m.action().equals(Navigator.NEW_MODULE)) {
+        } else if (action.equals(Navigator.NEW_MODULE)) {
             nav.startNew(p, Made.MODULE, "new-module", null);
             ui.status("Name the new module, then Enter", false);
-        } else if (m.action().equals(Navigator.ARCHIVE)) {
+        } else if (action.equals(Navigator.ARCHIVE)) {
             // Beside the folder, where an archive of it is looked for, and where it cannot end up holding itself.
             Path beside = p.getParent() != null ? p.getParent() : p;
             nav.startNew(beside, Made.ARCHIVE, Picker.label(p) + ".zip", p);
             ui.status("Name the archive, then Enter", false);
-        } else if (m.action().equals(Navigator.LINK)) {
+        } else if (action.equals(Navigator.LINK)) {
             Path beside = p.getParent() != null ? p.getParent() : p;
             nav.startNew(beside, Made.LINK, Picker.label(p) + "-link", p);
             ui.status("Name the link to " + Picker.label(p) + ", then Enter", false);
@@ -1322,7 +1408,22 @@ final class View {
 
     /** Ctrl+O: Open, or back to the files. */
     void toggleOpen() {
+        boolean was = nav.opened();
         open(!nav.opened() || !ui.navigatorShown());
+        record(nav.folder(), was, nav.folder(), nav.opened());
+    }
+
+    /** Escape in Open: the files back, a change of place the history takes in. */
+    void leaveOpen() {
+        boolean was = nav.opened();
+        open(false);
+        record(nav.folder(), was, nav.folder(), nav.opened());
+    }
+
+    /** Escape in the path bar: the path back, nothing typed there had, and the keyboard back in the tree. */
+    void leavePath() {
+        nav.endEdit();
+        nav.focusTree();
     }
 
     /**
@@ -1332,10 +1433,7 @@ final class View {
     void open(boolean value) {
         if (value) {
             if (!nav.opened()) {
-                ui.preview().forget();   // each visit looks at the disk again
-                recentCursor = null;
-                treeHover = null;
-                scratchesWanted.send(new ScratchesWanted());
+                entering();
             }
             ui.showNavigator(true);
             nav.open(true);
@@ -1345,6 +1443,15 @@ final class View {
             nav.focusTree();
         }
         picture();
+    }
+
+    /** Open coming up: the picture and what the pointer was on forgotten, and whether there is a scratch asked. */
+    private void entering() {
+        ui.preview().forget();   // each visit looks at the disk again
+        recentCursor = null;
+        treeHover = null;
+        scratchesWanted.send(new ScratchesWanted());
+        ui.showNavigator(true);
     }
 
     /**

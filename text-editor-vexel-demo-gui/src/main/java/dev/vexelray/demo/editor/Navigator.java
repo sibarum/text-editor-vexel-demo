@@ -31,7 +31,9 @@ import dev.vexelray.gui.widget.MenuAction;
 import dev.vexelray.gui.widget.Placement;
 import dev.vexelray.gui.widget.TextField;
 import dev.vexelray.gui.widget.TreeView;
-import dev.vexelray.gui.widget.Unclip;
+import dev.vexelray.gui.widget.Breadcrumb;
+import dev.vexelray.gui.widget.IconButton;
+import dev.vexelray.gui.core.NodeEvent;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -43,14 +45,24 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The file navigator: a path bar over a tree of what is in one folder. The {@link View}'s, on the GUI thread.
+ * The file navigator: a path over a tree of what is in one folder. The {@link View}'s, on the GUI thread.
  *
- * <h2>The path bar is the whole of "open"</h2>
+ * <h2>The path says where, and is a way up</h2>
  *
- * <p>There is no file dialog, by choice, though the framework offers native ones ({@code Dialogs}). The bar
- * stands in for all three of them: type a folder and the tree shows it, type a file and it opens, type a name that
- * is not there yet and it is created. Ctrl+L puts the keyboard in it; Enter goes. It is an ordinary single-line
- * {@link TextField}, named {@code path}, and its {@code SUBMITTED} message is the whole of its wiring.
+ * <p>Above the tree is the folder shown as a path, its folder and the one above ({@link Breadcrumb}). The folder above
+ * is a button: pressed, it puts Open in place of the files, its tree starting there, and in Open the path is where
+ * that tree starts, so each press goes one further up. Going up changes only what can be picked, never the folder
+ * shown. Each folder on the path has the menu any folder's row has ({@link #folderMenu}).
+ *
+ * <h2>Typed, it is the whole of "open"</h2>
+ *
+ * <p>There is no file dialog, by choice, though the framework offers native ones ({@code Dialogs}). The path's pencil,
+ * or Ctrl+L, turns it into a field holding the whole of it, selected, so a path pasted replaces it: the path bar. It
+ * stands in for all three dialogs: type a folder and the tree shows it, type a file and it opens, type a name that
+ * is not there yet and it is created. Enter goes; Escape, or the keyboard going anywhere else, puts the path back. It
+ * is an ordinary single-line {@link TextField}, named {@code path}, and its {@code SUBMITTED} message is the whole of
+ * its wiring. What it asks for and cannot have, the editor refuses ({@code PathRefused}): the bar stays, ringed, on
+ * what was typed, or, if the keyboard has gone, the path is ringed, and the status line says why.
  *
  * <p>So it is where new things are named, too. A row's New ▸ File… puts the folder into the bar with the caret
  * after it, and Enter makes the name typed there, from the template its extension asks for. A name ending in a
@@ -75,18 +87,19 @@ import java.util.Set;
  *
  * <h2>Open is the other place it can be</h2>
  *
- * <p>Above the bar, a chip says which folder is shown; pressing it, or Ctrl+O, puts the {@link Picker} where the files
- * were, to pick another folder from. The chip stays pressed while Open is up, so the way back is the same name pressed
- * again, and the card steeps in the accent and wears it as its edge, with a sweep down it as it changes, so the switch
- * is seen even by an eye that was on the document. Showing a folder ends Open.
+ * <p>The folder above on the path, or Ctrl+O, puts the {@link Picker} where the files were, to pick another folder
+ * from, and the card steeps in the accent and wears it as its edge, with a sweep down it as it changes, so the switch
+ * is seen even by an eye that was on the document. Showing a folder ends Open, and so do Escape and Ctrl+O. Which
+ * folder is shown and whether Open is up are in the window's history, so Ctrl+Z goes back across a swap ({@code
+ * Placing}).
  *
- * <p>The scratches' folder ({@link Scratches}) is a folder like any other once it is shown, but for its name: the chip
- * says Scratches rather than the folder's own, which is only where the editor keeps them.
+ * <p>The scratches' folder ({@link Scratches}) is a folder like any other once it is shown, but for its name: the path
+ * says Scratches rather than the folder's own, and nothing above it, since that is only where the editor keeps them.
  *
  * <h2>The scratches can be laid over the files</h2>
  *
  * <p>Alt+N puts a tree of the scratches where the files were, without showing their folder: the folder shown stays
- * the one shown, and Alt+N again, or the chip, puts its files back. It is the third place the card can be, beside the
+ * the one shown, and Alt+N again, or Escape, puts its files back. It is the third place the card can be, beside the
  * files and Open, and it is edged in the accent as Open is, but not steeped in it, since the editor is still beside
  * it and still the thing being worked in. Above the tree is New scratch, and each row's menu has New ▸ Scratch.
  * A scratch made while it is up is listed and selected once its listing lands ({@link #scratchMade}).
@@ -144,12 +157,56 @@ final class Navigator {
     /** How many times a row being revealed, or a new scratch's, is looked for before it is left unselected. */
     private static final int REVEAL_TRIES = 10;
 
+    /**
+     * What every folder's menu offers, in the files tree, in Open's and on the path: one list, so a folder has the same
+     * menu wherever it is. A folder's row leaves off what is a file's ({@link #folderHides}); a file's, what is a folder's.
+     */
+    private static final List<MenuAction> ROW_MENU = List.of(
+            MenuAction.of(OPEN, "›", "Open"),
+            MenuAction.of(RUN, "▶", "Run"),
+            MenuAction.of(SHOW, "»", "Set project root"),
+            MenuAction.of("open-in-vexplore", "Vexplore").under(OPEN_IN_MENU),
+            MenuAction.of("open-in-mainframe", "MainFrame").under(OPEN_IN_MENU),
+            MenuAction.of("open-in-rasterware", "Rasterware").under(OPEN_IN_MENU),
+            MenuAction.of("open-in-host", "Host OS").under(OPEN_IN_MENU),
+            MenuAction.of(COPY_PATH, "Copy path"),
+            MenuAction.of(NEW_FILE, "+", "File…").under(NEW_MENU),
+            MenuAction.of(NEW_FOLDER, "Folder…").under(NEW_MENU),
+            MenuAction.of(NEW_PROJECT, "Project…").under(NEW_MENU),
+            MenuAction.of(NEW_MODULE, "Module…").under(NEW_MENU),
+            MenuAction.of(ARCHIVE, "Archive this folder…"),
+            MenuAction.of(LINK, "Link to this…"));
+
+    /** The rows' and the path's menu, in order. */
+    static List<MenuAction> folderMenu() {
+        return ROW_MENU;
+    }
+
     private final Gui gui;
     private final Motion motion;
     private final Scratches scratches;
+    /** The path bar: the path, typed. Shown in the path's place while it is being typed in. */
     private final TextField path;
     private final TreeView<Path> tree;
-    private final Button chip;
+    /** The path, its pencil, and what it says with no folder shown: one row, in the bar's place but while typing. */
+    private final Breadcrumb<Path> crumbs;
+    private final IconButton edit;
+    private final Node noFolder;
+    private final Node pathRow;
+    /** Why what the bar asked for was refused, in red under it, until the text changes or the bar goes. */
+    private final Node problem;
+    /** What the line says while it is shown; empty while it is not. */
+    private String refusedWhy = "";
+    /** What the bar held when it was refused. */
+    private String refusedText = "";
+    /** Whether the path bar is up in the path's place. */
+    private boolean editing;
+    /** Whether the bar was submitted and nothing has answered yet: what the editor shows next ends it. */
+    private boolean submitted;
+    /** The listing that says whether a project is around each folder on the path, or null before it lands. */
+    private Listed around;
+    /** The scratches' heading, in the path's place while they are up. */
+    private final Node scratchHeader;
     private final Picker picker;
     private final TreeView<Path> scratchTree;
     private final Button newScratch;
@@ -163,8 +220,8 @@ final class Navigator {
     private final Button indexButton;
     private final Node symbolPane;
     /**
-     * What stands in the chip's place while Symbols is up: its name and icon in violet, and how to leave. Not the chip,
-     * whose pressed look is the theme's teal, which is Open's: a mode is told by its colour, so Symbols wears its own.
+     * What stands in the path's place while Symbols is up: its name and icon in violet, and how to leave: in a colour
+     * of its own, not the theme's teal, which is Open's, since a mode is told by its colour.
      */
     private final Node symbolHeader;
     /** The declarations listed now. */
@@ -179,8 +236,6 @@ final class Navigator {
     /** Whether a walk to it is under way, and how many more may be tried. */
     private boolean scratchWalking;
     private int scratchTries;
-    /** What the chip says, which a node does not give back. */
-    private String chipText = NO_FOLDER;
     /** Every folder a listing has shown, so a row's kind is known without the disk. */
     private final Set<Path> folders = new HashSet<>();
     /** Every path the files tree has been told of since the folder was shown, so new colours reach every row. */
@@ -212,37 +267,49 @@ final class Navigator {
         this.scratches = scratches;
 
         path = new TextField(gui, "").name("path");
-        path.node().width(Length.FILL).font(Type.UI).textSize(Type.SMALL);
+        path.node().width(Length.FILL).font(Type.UI).textSize(Type.SMALL).visible(false);
         gui.landmark(Landmarks.PATH, path.node());
+        // The bar is up only while the keyboard is in it: gone anywhere else, the path is back. Only what is shown
+        // changes here, as FormattedView's edge does; what was typed and not submitted is not kept.
+        gui.hear(path.node(), NodeEvent.FOCUS, e -> {
+            if (!e.gained()) {
+                endEdit();
+            }
+        });
 
-        tree = new TreeView<Path>(gui, "files").motion(motion.arrival)
-                .action(MenuAction.of(OPEN, "›", "Open"))
-                .action(MenuAction.of(RUN, "▶", "Run"))
-                .action(MenuAction.of(SHOW, "»", "Set project root"))
-                .action(MenuAction.of("open-in-vexplore", "Vexplore").under(OPEN_IN_MENU))
-                .action(MenuAction.of("open-in-mainframe", "MainFrame").under(OPEN_IN_MENU))
-                .action(MenuAction.of("open-in-rasterware", "Rasterware").under(OPEN_IN_MENU))
-                .action(MenuAction.of("open-in-host", "Host OS").under(OPEN_IN_MENU))
-                .action(MenuAction.of(COPY_PATH, "Copy path"))
-                .action(MenuAction.of(NEW_FILE, "+", "File…").under(NEW_MENU))
-                .action(MenuAction.of(NEW_FOLDER, "Folder…").under(NEW_MENU))
-                .action(MenuAction.of(NEW_PROJECT, "Project…").under(NEW_MENU))
-                .action(MenuAction.of(NEW_MODULE, "Module…").under(NEW_MENU))
-                .action(MenuAction.of(ARCHIVE, "Archive this folder…"))
-                .action(MenuAction.of(LINK, "Link to this…"));
+        tree = new TreeView<Path>(gui, "files").motion(motion.arrival);
+        for (MenuAction a : ROW_MENU) {
+            tree.action(a);
+        }
         tree.node().width(Length.FILL).height(Length.grow(1f));
         gui.landmark(Landmarks.TREE, tree.node());
 
-        // A chip, outlined and so plainly pressable, saying the thing that Open changes: the thing to change is the
-        // thing to press. A button rather than a clickable text, so Tab, Enter and Space reach it too.
-        // A long folder name is cut off at the chip's edge rather than painted over the card's, and shown whole while
-        // the pointer is on it.
-        chip = new Button(gui, NO_FOLDER).name("folder").kind(Button.Kind.SECONDARY).toggle(true)
-                .unclip(Unclip.of(gui));
-        chip.node().width(Length.FILL);
-        gui.landmark(Landmarks.FOLDER, chip.node());
+        // The path: the folder shown and the one above it, two segments, since the navigator is narrow and a press goes
+        // one further up each time. A long name is cut at the card's edge rather than drawn over the editor. What is
+        // above them is reached by going up, or by typing: the pencil stands where an ellipsis would.
+        crumbs = new Breadcrumb<Path>(gui, this::crumbLabel).name("crumbs").maxSegments(2).ellipsis(false)
+                .hides(p -> folderHides(p, around != null && around.dir().startsWith(p)
+                        ? (Boolean) around.inProject(p) : null));
+        for (MenuAction a : ROW_MENU) {
+            crumbs.action(a);
+        }
+        crumbs.node().width(Length.grow(1f)).clip(true);
+        gui.landmark(Landmarks.CRUMBS, crumbs.node());
+        edit = new IconButton(gui, Icon.EDIT, "Type a path").name("edit-path").tip("Type or paste a path (Ctrl+L)");
+        gui.landmark(Landmarks.EDIT_PATH, edit.node());
+        noFolder = gui.text(NO_FOLDER).font(Type.UI).textSize(Type.SMALL).textColor(Role.DIM)
+                .width(Length.grow(1f)).wordWrap(false);
+        pathRow = gui.row()
+                .width(Length.FILL)
+                .gap(Type.TIGHT)
+                .alignItems(AlignItems.CENTER)
+                .children(edit.node(), crumbs.node(), noFolder);
 
-        picker = new Picker(gui, scratches);
+        problem = gui.text("").font(Type.UI).textSize(Type.SMALL).textColor(Role.DANGER).width(Length.FILL)
+                .visible(false);
+        gui.landmark(Landmarks.PATH_PROBLEM, problem);
+
+        picker = new Picker(gui, scratches, (p, inProject) -> folderHides(p, inProject));
         picker.node().visible(false);
 
         // The one tree here that changes the disk: a row dragged onto a folder or between the rows of one, or cut and
@@ -299,6 +366,18 @@ final class Navigator {
                                 .textColor(Role.DIM));
         symbolHeader.visible(false);
         gui.landmark(Landmarks.SYMBOL_MODE, symbolHeader);
+        // The scratches say so where the path was, in the accent their edge is in, and how to leave.
+        scratchHeader = gui.row()
+                .width(Length.FILL)
+                .gap(Type.TIGHT)
+                .alignItems(AlignItems.CENTER)
+                .children(IconView.of(gui, Icon.FILE).size(Length.rem(1.125f)).tint(Look.PICKING_RIM).node(),
+                        gui.text(Scratches.NAME).font(Type.UI).textColor(Look.PICKING_RIM).width(Length.grow(1f))
+                                .wordWrap(false).ellipsis(Ellipsis.END),
+                        gui.text("Esc").font(Type.UI).textSize(Type.SMALL).wordWrap(false)
+                                .textColor(Role.DIM));
+        scratchHeader.visible(false);
+        gui.landmark(Landmarks.SCRATCH_MODE, scratchHeader);
         gui.landmark(Landmarks.SYMBOL_LIST, symbolList.node());
         symbolNote = gui.text(TYPE_A_NAME).font(Type.UI).textSize(Type.SMALL)
                 .textColor(Role.DIM);
@@ -324,12 +403,182 @@ final class Navigator {
                 .padding(Type.GAP, Type.GAP)
                 .corner(Type.CORNER)
                 .alignItems(AlignItems.STRETCH)
-                .children(chip.node(), symbolHeader, path.node(), tree.node(), picker.node(), scratchPane, symbolPane);
+                .children(pathRow, path.node(), problem, scratchHeader, symbolHeader, tree.node(), picker.node(),
+                        scratchPane, symbolPane);
         paint();
+        crumbs();
     }
 
-    /** What the chip says while no folder is shown. */
+    /** What the path says while no folder is shown. */
     static final String NO_FOLDER = "No folder";
+
+    // ------------------------------------------------------------------ the path, and the bar it turns into
+
+    /** What a folder on the path reads as: the scratches as Scratches, the top of a drive as all of it. */
+    private String crumbLabel(Path p) {
+        return scratches.is(p) ? Scratches.NAME : Picker.label(p);
+    }
+
+    /** Where the path ends: the folder shown, or in Open where its tree starts. Null with neither. */
+    Path pathEnd() {
+        return place == Place.OPEN && picker.topFolder() != null ? picker.topFolder() : folder;
+    }
+
+    /**
+     * Show the path to {@link #pathEnd}: from the top of its drive, or from the scratches' folder for a folder in it,
+     * whose own ancestors are only where the editor keeps them. Says No folder when there is none.
+     */
+    private void crumbs() {
+        Path end = pathEnd();
+        List<Path> chain = new ArrayList<>();
+        for (Path p = end; p != null; p = p.getParent()) {
+            chain.addFirst(p);
+            if (scratches.is(p)) {
+                break;
+            }
+        }
+        crumbs.path(chain);
+        crumbs.node().visible(end != null);
+        noFolder.visible(end == null);
+    }
+
+    /** The path's address, which its {@code Navigated} and {@code Chosen} carry. */
+    String crumbsAddress() {
+        return crumbs.address();
+    }
+
+    /** The folders on the path, top first: for a test. */
+    List<Path> crumbPath() {
+        return crumbs.path();
+    }
+
+    /** The path's buttons, one for each folder above where it ends: for a test. */
+    List<Button> crumbButtons() {
+        return crumbs.ancestors();
+    }
+
+    /** The pencil's address, which its {@code Pressed} carries. */
+    String editAddress() {
+        return edit.address();
+    }
+
+    /** What the path's end reads as: Scratches while they are up: for a test. */
+    String shownLabel() {
+        if (scratching()) {
+            return Scratches.NAME;
+        }
+        Path end = pathEnd();
+        return end == null ? NO_FOLDER : crumbLabel(end);
+    }
+
+    /**
+     * What a folder's menu leaves off: what is a file's, Project… where a project is around it and Module… where none
+     * is, and both while that is not known ({@code inProject} null); and the link where the platform will not make one.
+     */
+    Set<String> folderHides(Path folder, Boolean inProject) {
+        Set<String> hidden = new HashSet<>(Set.of(OPEN, RUN));
+        if (inProject == null) {
+            hidden.add(NEW_PROJECT);
+            hidden.add(NEW_MODULE);
+        } else {
+            hidden.add(inProject ? NEW_PROJECT : NEW_MODULE);
+        }
+        if (!links) {
+            hidden.add(LINK);
+        }
+        return hidden;
+    }
+
+    /**
+     * A level was listed, of either tree: if it is where the path ends, it says which of the path's folders have a
+     * project around them, which their menus need.
+     */
+    void around(Listed level) {
+        Path end = pathEnd();
+        if (end != null && level.dir().equals(end)) {
+            around = level;
+        }
+    }
+
+    /** The bar's text changed: once it is not what was refused, the reason goes. A caret moved changes nothing. */
+    void pathEdited(String text) {
+        if (!text.equals(refusedText)) {
+            refusedWhy = "";
+            problem.visible(false);
+        }
+    }
+
+    /** Why the bar's last Enter was refused, while that is still what it holds; empty when nothing is. */
+    String problemText() {
+        return refusedWhy;
+    }
+
+    /** Whether the path bar is up in the path's place. */
+    boolean editing() {
+        return editing;
+    }
+
+    /**
+     * The pencil, or Ctrl+L: the bar in the path's place, holding the whole of the path, selected, so typing or a paste
+     * replaces it, with the keyboard in it. Only from the files or Open, whose path it is.
+     */
+    void beginEdit() {
+        if (place != Place.FILES && place != Place.OPEN) {
+            place(Place.FILES);
+        }
+        Path end = pathEnd();
+        naming = Made.FILE;
+        namingFrom = null;
+        showBar(end == null ? "" : end.toString());
+        path.select(0, path.text().length());
+    }
+
+    /** The bar up, holding {@code text}, with the keyboard in it; the path hidden while it is. */
+    private void showBar(String text) {
+        editing = true;
+        pathRow.visible(false);
+        path.text(text);
+        path.node().visible(true);
+        gui.focus(path.node());
+    }
+
+    /**
+     * The path back in the bar's place: Escape, the keyboard gone elsewhere, or the editor showing what Enter asked for.
+     * What was typed and not had goes with it, and so does what a row's menu put the bar in mind of.
+     */
+    void endEdit() {
+        if (!editing) {
+            return;
+        }
+        editing = false;
+        naming = Made.FILE;
+        namingFrom = null;
+        path.node().visible(false);
+        refusedWhy = "";
+        problem.visible(false);
+        pathRow.visible(place == Place.FILES || place == Place.OPEN);
+    }
+
+    /**
+     * What Enter in the bar asked for was refused: the bar stays on what was typed, with the keyboard in it, ringed in
+     * red so the eye goes to it, and {@code why} under it in red until the text is changed. If the keyboard has left it
+     * already, the path is ringed instead, and the status line has said why.
+     */
+    void refused(String why) {
+        submitted = false;
+        if (editing) {
+            refusedWhy = why;
+            refusedText = path.text();
+            problem.text(why);
+            problem.visible(true);
+            motion.cues.play(path.node(), Cue.ring(Role.DANGER, 1));
+            gui.focus(path.node());
+        } else {
+            motion.cues.play(pathEnd() != null ? crumbs.node() : noFolder, Cue.ring(Role.DANGER, 1));
+        }
+    }
+
+    // ------------------------------------------------------------------ where the card is
 
     /**
      * The card's colours for where it is: the panel for the files, steeped in the accent for Open, edged in it for the
@@ -342,22 +591,25 @@ final class Navigator {
     }
 
     /**
-     * Put the card in {@code to}: the chip pressed and saying where it is, the place's own nodes shown and the rest
-     * hidden, and a sweep down it as it leaves the files, so the change is seen from the document.
+     * Put the card in {@code to}: the path where it ends there, the place's own nodes shown and the rest hidden, and a
+     * sweep down it as it leaves the files, so the change is seen from the document.
      */
     private void place(Place to) {
         if (to == place) {
             return;
         }
         place = to;
-        // Symbols hides the chip as it is, so it fades out as drawn, and changes it only as it comes back.
-        chip.node().visible(to != Place.SYMBOLS);
-        if (to != Place.SYMBOLS) {
-            chip.show(to != Place.FILES);
-            chip.label(chipLabel());
+        boolean pathed = to == Place.FILES || to == Place.OPEN;
+        if (!pathed) {
+            endEdit();
         }
+        // The scratches and Symbols hide the path as it is, so it fades out as drawn, and change it as it comes back.
+        pathRow.visible(pathed && !editing);
+        if (pathed) {
+            crumbs();
+        }
+        scratchHeader.visible(to == Place.SCRATCHES);
         symbolHeader.visible(to == Place.SYMBOLS);
-        path.node().visible(to == Place.FILES || to == Place.OPEN);
         tree.node().visible(to == Place.FILES);
         picker.node().visible(to == Place.OPEN);
         scratchPane.visible(to == Place.SCRATCHES);
@@ -393,11 +645,24 @@ final class Navigator {
         if (value == opened()) {
             return;
         }
-        place(value ? Place.OPEN : Place.FILES);
         if (value) {
             picker.start(folder);
+        }
+        place(value ? Place.OPEN : Place.FILES);
+        if (value) {
             picker.focus();
         }
+    }
+
+    /** Put Open up with its tree starting at {@code from}, a folder on the path: the way up, a press at a time. */
+    void openAt(Path from) {
+        if (opened()) {
+            widen(from);
+            return;
+        }
+        picker.startAt(from, folder);
+        place(Place.OPEN);
+        picker.focus();
     }
 
     // ------------------------------------------------------------------ symbols
@@ -718,20 +983,14 @@ final class Navigator {
     void widen(Path from) {
         picker.startAt(from, folder);
         picker.focus();
+        if (editing) {
+            endEdit();
+        }
+        crumbs();
     }
 
     Picker picker() {
         return picker;
-    }
-
-    /** The chip's address, which its {@code Toggled} carries. */
-    String chipAddress() {
-        return chip.address();
-    }
-
-    /** What the chip says: the folder shown's name, or Scratches while they are over its files. */
-    String chipLabel() {
-        return scratching() ? Scratches.NAME : chipText;
     }
 
     Node node() {
@@ -741,6 +1000,16 @@ final class Navigator {
     /** The path bar's address, which its messages carry. */
     String pathAddress() {
         return path.address();
+    }
+
+    /** The path bar's node, for Escape. */
+    Node pathNode() {
+        return path.node();
+    }
+
+    /** The scratches' tree's node, for Escape. */
+    Node scratchTreeNode() {
+        return scratchTree.node();
     }
 
     /** What the path bar says. */
@@ -759,9 +1028,10 @@ final class Navigator {
     }
 
     /**
-     * Show {@code shown}: say in the path bar which folder it is, and have the tree ask for its levels again, which
-     * the view answers as it answers every question the tree asks. Another folder puts the files back from wherever
-     * the card was; the same one again, which is the editor saying its files have changed, ends only Open.
+     * Show {@code shown}: the path to it, and the tree asking for its levels again, which the view answers as it
+     * answers every question the tree asks. Another folder puts the files back from wherever the card was; the same
+     * one again, which is the editor saying its files have changed, ends only Open. Either is the answer to the bar's
+     * Enter, if it is waiting for one, so the path comes back in its place.
      */
     void show(Path shown) {
         boolean another = !shown.equals(folder);
@@ -771,15 +1041,24 @@ final class Navigator {
             listed.clear();
             folded.clear();
         }
-        naming = Made.FILE;
-        namingFrom = null;
-        path.text(String.valueOf(shown));
-        chipText = scratches.is(shown) ? Scratches.NAME : Picker.label(shown);
+        boolean answered = submitted && editing;
+        if (submitted) {
+            submitted = false;
+            endEdit();
+        }
         tree.refresh();
         if (another || opened()) {
             place(Place.FILES);
         }
-        chip.label(chipLabel());
+        crumbs();
+        if (answered) {
+            tree.focus();   // the bar had the keyboard; the files it asked for have it now
+        }
+    }
+
+    /** The bar was submitted: what the editor shows next is its answer, and puts the path back. */
+    void submittedBar() {
+        submitted = true;
     }
 
     /**
@@ -810,7 +1089,7 @@ final class Navigator {
                 folders.add(item.path());
                 // A module where a project is around, a project where none is: one or the other, never both.
                 entry = TreeView.Entry.branch(item.path(), item.name())
-                        .hides(OPEN, RUN, item.inProject() ? NEW_PROJECT : NEW_MODULE);
+                        .hides(folderHides(item.path(), item.inProject()).toArray(String[]::new));
             } else {
                 entry = TreeView.Entry.leaf(item.path(), item.name()).hides(SHOW, NEW_PROJECT, NEW_MODULE, ARCHIVE);
                 // Rasterware opens pictures, videos and folders of them, so another file is not offered to it.
@@ -994,16 +1273,13 @@ final class Navigator {
     }
 
     /**
-     * Put the keyboard in the path bar, everything in it selected so typing replaces it. The scratches and Symbols hide
-     * the bar, so they go first.
+     * Ctrl+L: the path bar up with the keyboard in it, everything in it selected so typing replaces it. The scratches
+     * and Symbols have no path, so they go first.
      */
     void focusPath() {
         scratches(false);
         symbols(false);
-        naming = Made.FILE;
-        namingFrom = null;
-        gui.focus(path.node());
-        path.select(0, path.text().length());
+        beginEdit();
     }
 
     /**
@@ -1020,10 +1296,12 @@ final class Navigator {
      */
     void startNew(Path in, Made what, String suggested, Path from) {
         String prefix = in.toString().endsWith(File.separator) ? in.toString() : in + File.separator;
+        if (place != Place.FILES && place != Place.OPEN) {
+            place(Place.FILES);
+        }
+        showBar(prefix + suggested);
         naming = what;
         namingFrom = from;
-        path.text(prefix + suggested);
-        gui.focus(path.node());
         path.select(prefix.length(), prefix.length() + suggested.length());
     }
 

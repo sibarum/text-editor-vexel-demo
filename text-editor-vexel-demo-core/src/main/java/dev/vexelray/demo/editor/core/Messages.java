@@ -43,10 +43,18 @@ public final class Messages {
 
     // ------------------------------------------------------------------ the view asks the editor
 
-    /** The path bar was submitted, or the navigator asked to show a folder: what the text names is the editor's call. */
+    /**
+     * The path bar was submitted, or the navigator asked to show a folder: what the text names is the editor's call.
+     * {@code undoable}: the person asked, so a folder this shows is a swap the window's history takes in
+     * ({@link ShowFolder#undoable}); false for an undo or redo of one, which only shows the folder again.
+     */
     public static final Topic<Go> GO_TOPIC = Topic.edge(Go.class);
 
-    public record Go(String text) {
+    public record Go(String text, boolean undoable) {
+        /** The person's own: what it shows can be undone. */
+        public Go(String text) {
+            this(text, true);
+        }
     }
 
     /**
@@ -203,10 +211,27 @@ public final class Messages {
         }
     }
 
-    /** Point the navigator at a folder, or list it again. */
+    /**
+     * Point the navigator at a folder, or list it again. {@code undoable}: the person swapped the folder shown, by the
+     * path bar, Open or Reveal in navigator, so the view puts the swap in the window's history; false for a session
+     * restored, a listing again, and an undo or redo.
+     */
     public static final Topic<ShowFolder> SHOW_FOLDER_TOPIC = Topic.edge(ShowFolder.class);
 
-    public record ShowFolder(Path path) {
+    public record ShowFolder(Path path, boolean undoable) {
+        /** Not the person's swap: nothing for the history. */
+        public ShowFolder(Path path) {
+            this(path, false);
+        }
+    }
+
+    /**
+     * What the path bar asked for could not be had, and {@code why} not: said on the status line besides, and the bar
+     * opens again on what was typed, ringed, to be put right.
+     */
+    public static final Topic<PathRefused> PATH_REFUSED_TOPIC = Topic.edge(PathRefused.class);
+
+    public record PathRefused(String why) {
     }
 
     /**
@@ -300,6 +325,8 @@ public final class Messages {
         GO,
         /** Typed into the path bar ending in a separator: a folder, made if it is not there. */
         GO_FOLDER,
+        /** A folder shown before, shown again by an undo or redo: never made, and not a swap to record again. */
+        GO_BACK,
         /** The folder the last session showed. */
         RESTORE_FOLDER,
         /** A file the last session had open, or one the command line named: one at a time, in order. */
@@ -544,13 +571,28 @@ public final class Messages {
 
     /**
      * {@code inProject}: a Maven project is at or above {@code dir} itself, so what is added in it is a module of that
-     * project. For the folder shown, it is what the title bar's New menu offers.
+     * project. For the folder shown, it is what the title bar's New menu offers. {@code outermost}: the highest folder
+     * at or above {@code dir} that holds a Maven project, so whether one is at or above any of {@code dir}'s
+     * ancestors is known too ({@link #inProject(Path)}), which the navigator's path asks of its folders.
      */
     public static final Topic<Listed> LISTED_TOPIC = Topic.edge(Listed.class);
 
-    public record Listed(String tree, Path dir, boolean roots, boolean inProject, List<Item> items) {
+    public record Listed(String tree, Path dir, boolean roots, boolean inProject, List<Item> items,
+                         Optional<Path> outermost) {
         public Listed {
             items = List.copyOf(items);
+        }
+
+        public Listed(String tree, Path dir, boolean roots, boolean inProject, List<Item> items) {
+            this(tree, dir, roots, inProject, items, Optional.empty());
+        }
+
+        /**
+         * Whether a Maven project is at or above {@code ancestor}, one of {@code dir}'s ancestors or {@code dir}: when
+         * it is at or under the outermost project, since one above it would be above {@code dir} too, and higher.
+         */
+        public boolean inProject(Path ancestor) {
+            return outermost.isPresent() && ancestor.startsWith(outermost.get());
         }
     }
 

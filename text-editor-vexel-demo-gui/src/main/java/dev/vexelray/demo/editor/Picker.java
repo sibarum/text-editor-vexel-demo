@@ -11,8 +11,6 @@ import dev.vexelray.gui.core.input.CursorShape;
 import dev.vexelray.gui.core.layout.LayoutEnums.AlignItems;
 import dev.vexelray.gui.core.layout.Length;
 import dev.vexelray.gui.core.style.Role;
-import dev.vexelray.gui.widget.Breadcrumb;
-import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.MenuAction;
 import dev.vexelray.gui.widget.Select;
 import dev.vexelray.gui.widget.TreeView;
@@ -28,16 +26,16 @@ import java.util.List;
  * <h2>Recent first, then the folder above</h2>
  *
  * <p>The folders shown before, newest first, are the shortest way back, so they come first, in a drop-down that is one
- * line high however many there are, and under it, once there is a scratch, the way to the scratches as a folder of
- * their own ({@link Scratches}). Under
- * them is a tree of folders only, starting at the folder above the one shown, which is unfolded and selected among its
- * siblings. Above the tree is the way up: the start's own ancestors, each a button that starts the tree there instead.
- * Going up does not change the folder shown; it only widens what can be picked.
+ * line high however many there are, and last in it, once there is a scratch, the scratches as a folder of their own
+ * ({@link Scratches}). Under it is a tree of folders only, starting at the folder above the one shown, which is
+ * unfolded and selected among its siblings. The way up is the navigator's path, above all of this: in Open it shows
+ * where the tree starts, and each of its folders starts the tree there instead. Going up does not change the folder
+ * shown; it only widens what can be picked.
  *
  * <p>A click on a folder, or Enter, picks it: the view sends it to the editor as the path bar would, and showing it
  * ends Open. The arrow keys only move, so walking the folders does not change the folder shown at every step. Esc, in
  * the tree, goes back to the files: the view claims it on each tree ({@link #treeNode}), since a claim sends an
- * intent, and the intents are the view's.
+ * intent, and the intents are the view's. A row's menu is any folder's in the navigator ({@link Navigator#folderMenu}).
  *
  * <p>What a click would pick is in view before the click: the row of the tree under the pointer, or the recent folder
  * the drop-down's arrow keys have reached, is pictured where the editor stood ({@link Preview}), and off them, the
@@ -61,36 +59,29 @@ final class Picker {
     /** The recent folders, one line high however many there are: a click shows them all. */
     private final Select<Path> recent;
     private final Scratches scratches;
-    /** The way to the scratches as a folder of their own: under the recent folders, once there is a scratch. */
-    private final Button scratchesButton;
-    private boolean recentShown;
+    /** The recent folders as the editor last said them, but the scratches. */
+    private List<Path> recentFolders = List.of();
+    /** Whether there is a scratch, so the scratches are offered last in Recent. */
     private boolean scratchesShown;
-    private final Breadcrumb<Path> ancestry;
+    /** What a row's menu leaves off for a folder: whether a project is around it decides Project… or Module…. */
+    private final java.util.function.BiFunction<Path, Boolean, java.util.Set<String>> folderHides;
     /** Where the tree goes: replaced, tree and all, each time Open starts somewhere. */
     private final Node treeSlot;
     private TreeView<Path> tree;
     /** Where the tree starts: its one top row. */
     private Path top;
 
-    Picker(Gui gui, Scratches scratches) {
+    Picker(Gui gui, Scratches scratches, java.util.function.BiFunction<Path, Boolean, java.util.Set<String>> folderHides) {
         this.gui = gui;
         this.scratches = scratches;
+        this.folderHides = folderHides;
 
-        // A way to go, not a setting: it always reads Recent folders, and picking one is not an edit to undo.
-        recent = new Select<Path>(gui, Picker::label).name("recent").placeholder("Recent folders").undoable(false);
+        // A way to go, not a setting: it always reads Recent folders, and picking one is not an edit to undo. The
+        // scratches read as Scratches, not as the folder the editor keeps them in.
+        recent = new Select<Path>(gui, this::recentLabel).name("recent")
+                .placeholder("Recent folders").undoable(false);
         recent.node().width(Length.FILL).visible(false);
-        scratchesButton = new Button(gui, Scratches.NAME).kind(Button.Kind.GHOST).name("scratches");
-        scratchesButton.node().width(Length.FILL).visible(false);
-        Node offered = gui.column().alignItems(AlignItems.STRETCH).gap(Type.TIGHT)
-                .children(recent.node(), scratchesButton.node());
         gui.landmark(Landmarks.RECENT, recent.node());
-        gui.landmark(Landmarks.OPEN_SCRATCHES, scratchesButton.node());
-
-        ancestry = new Breadcrumb<Path>(gui, Picker::label).name("ancestry").maxSegments(2);
-        // Two segments can still be wider than the navigator, when a folder's name is long: cut at its edge rather
-        // than drawn over the editor.
-        ancestry.node().width(Length.FILL).clip(true);
-        gui.landmark(Landmarks.ANCESTRY, ancestry.node());
 
         rule = gui.box().height(Type.RULE).background(Look.PICKING_RIM).visible(false);
         treeSlot = gui.column().width(Length.FILL).height(Length.grow(1f)).alignItems(AlignItems.STRETCH);
@@ -99,8 +90,7 @@ final class Picker {
                 .width(Length.FILL).height(Length.grow(1f))
                 .gap(Type.TIGHT)
                 .alignItems(AlignItems.STRETCH)
-                .children(offered, rule,
-                        ancestry.node(), treeSlot);
+                .children(recent.node(), rule, treeSlot);
     }
 
     Node node() {
@@ -110,10 +100,6 @@ final class Picker {
     /** The tree's address, which its messages carry; empty before Open has been shown. */
     String treeAddress() {
         return tree == null ? "" : tree.address();
-    }
-
-    String ancestryAddress() {
-        return ancestry.address();
     }
 
     /** The recent folders' address, which its {@code Changed} and {@code Committed} carry. */
@@ -126,11 +112,8 @@ final class Picker {
      * not one of the folders a person was working in.
      */
     void recent(List<Path> folders) {
-        List<Path> shown = folders.stream().filter(p -> !scratches.is(p)).limit(RECENT).toList();
-        recent.options(shown);
-        recentShown = !shown.isEmpty();
-        recent.node().visible(recentShown);
-        heading();
+        recentFolders = folders.stream().filter(p -> !scratches.is(p)).limit(RECENT).toList();
+        offer();
     }
 
     /** The drop-down back to saying Recent folders, once one of them has been picked. */
@@ -141,28 +124,33 @@ final class Picker {
     /** Whether there is a scratch to offer, as {@code FindScratches} last said. */
     void scratchesThere(boolean any) {
         scratchesShown = any;
-        scratchesButton.node().visible(any);
-        heading();
+        offer();
     }
 
-    /** The line under what is offered above the tree, there while anything is. */
-    private void heading() {
-        rule.visible(recentShown || scratchesShown);
+    /** The recent folders, then the scratches if there is one; the drop-down and the line under it there if any is. */
+    private void offer() {
+        List<Path> options = new ArrayList<>(recentFolders);
+        if (scratchesShown) {
+            options.add(scratches.dir());
+        }
+        recent.options(options);
+        recent.node().visible(!options.isEmpty());
+        rule.visible(!options.isEmpty());
     }
 
-    /** Whether the Scratches button is offered: for a test. */
+    /** Whether the scratches are offered in Recent: for a test. */
     boolean scratchesOffered() {
         return scratchesShown;
     }
 
-    /** The Scratches button's address, which its {@code Pressed} carries. */
-    String scratchesAddress() {
-        return scratchesButton.address();
-    }
-
-    /** The scratches' folder, which the Scratches button picks. */
+    /** The scratches' folder, offered last in Recent. */
     Path scratchesFolder() {
         return scratches.dir();
+    }
+
+    /** What a folder in Recent reads as: the scratches as Scratches. */
+    private String recentLabel(Path p) {
+        return scratches.is(p) ? Scratches.NAME : label(p);
     }
 
     /** What the recent folders offer, top to bottom: for a test. */
@@ -170,7 +158,7 @@ final class Picker {
         List<String> out = new ArrayList<>();
         var order = recent.list().order();
         for (int i = 0; i < order.size(); i++) {
-            out.add(label(order.at(i)));
+            out.add(recentLabel(order.at(i)));
         }
         return out;
     }
@@ -188,20 +176,16 @@ final class Picker {
     /** Start the tree at {@code from}, one of the way up's ancestors; {@code shown} is selected if it is under it. */
     void startAt(Path from, Path shown) {
         top = from.toAbsolutePath().normalize();
-        List<Path> way = new ArrayList<>();
-        for (Path p = top; p != null; p = p.getParent()) {
-            way.addFirst(p);
-        }
-        ancestry.path(way);
 
         if (tree != null) {
             tree.close();
         }
         tree = new TreeView<Path>(gui, "picker")
                 .hoverStyle(Look.PICK_HOVER, Role.ACCENT)
-                .rowCursor(CursorShape.POINTER)
-                .action(MenuAction.of(Navigator.SHOW, "»", "Set project root"))
-                .action(MenuAction.of(Navigator.COPY_PATH, "Copy path"));
+                .rowCursor(CursorShape.POINTER);
+        for (MenuAction a : Navigator.folderMenu()) {
+            tree.action(a);
+        }
         tree.node().width(Length.FILL).height(Length.grow(1f));
         gui.landmark(Landmarks.PICKER, tree.node());
         treeSlot.arrange(tree.node());
@@ -221,7 +205,9 @@ final class Picker {
 
     /** The tree's top level: the one folder it starts at. */
     TreeView.Children top() {
-        List<TreeView.Entry> entries = top == null ? List.of() : List.of(TreeView.Entry.branch(top, label(top)));
+        // Whether a project is around the top is not known before its listing; its menu offers neither until then.
+        List<TreeView.Entry> entries = top == null ? List.of() : List.of(TreeView.Entry.branch(top, label(top))
+                .hides(folderHides.apply(top, null).toArray(String[]::new)));
         return new TreeView.Children(treeAddress(), null, entries);
     }
 
@@ -229,7 +215,8 @@ final class Picker {
     TreeView.Children children(Listed listed) {
         List<TreeView.Entry> entries = new ArrayList<>(listed.items().size());
         for (Item item : listed.items()) {
-            entries.add(TreeView.Entry.branch(item.path(), item.name()));
+            entries.add(TreeView.Entry.branch(item.path(), item.name())
+                    .hides(folderHides.apply(item.path(), item.inProject()).toArray(String[]::new)));
         }
         return new TreeView.Children(treeAddress(), listed.dir(), entries);
     }

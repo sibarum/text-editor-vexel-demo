@@ -39,6 +39,7 @@ import dev.vexelray.demo.editor.core.Messages.RunThis;
 import dev.vexelray.demo.editor.core.Messages.Save;
 import dev.vexelray.demo.editor.core.Messages.SaveFailed;
 import dev.vexelray.demo.editor.core.Messages.ScratchMade;
+import dev.vexelray.demo.editor.core.Messages.PathRefused;
 import dev.vexelray.demo.editor.core.Messages.ShowFolder;
 import dev.vexelray.demo.editor.core.Messages.Status;
 import dev.vexelray.demo.editor.core.Messages.Welcome;
@@ -139,7 +140,7 @@ import java.util.Set;
         Answer.class, Close.class, CloseRequested.class, RunThis.class, RevealAsked.class, ProjectFound.class,
         OpenProject.class, WindowClosed.class, ReposFound.class, Scanned.class, WelcomeAsked.class, NewFileAsked.class,
         Picked.class})
-@Publishes({ShowFolder.class, AddTab.class, FrontTab.class, CloseTabs.class, Retitle.class, Moved.class,
+@Publishes({ShowFolder.class, PathRefused.class, AddTab.class, FrontTab.class, CloseTabs.class, Retitle.class, Moved.class,
         Caption.class, Status.class, Ask.class, Flush.class, SaveFailed.class, CloseAnswer.class,
         Read.class, Write.class, Find.class, Create.class, Recall.class, Remember.class, Plain.class, Recent.class,
         Dropping.class, StartRun.class, ProjectWanted.class, RevealRow.class, Welcome.class, WindowCommand.class,
@@ -743,14 +744,15 @@ public final class Editor {
 
     /**
      * What the path bar was given: a folder to show, a file to open, or a name that is not there yet, to create. A
-     * relative path is relative to the folder shown.
+     * relative path is relative to the folder shown. An undo or redo's is a folder shown before, and only that.
      */
     private static State go(State s, Go go, Out out) {
         String text = go.text().strip();
         Path target = typed(s, text, out);
         if (target != null) {
             boolean folder = text.endsWith("/") || text.endsWith("\\");
-            out.send(Messages.FIND_TOPIC, new Find(target, folder ? Why.GO_FOLDER : Why.GO));
+            Why why = !go.undoable() ? Why.GO_BACK : folder ? Why.GO_FOLDER : Why.GO;
+            out.send(Messages.FIND_TOPIC, new Find(target, why));
         }
         return s;
     }
@@ -776,7 +778,7 @@ public final class Editor {
         try {
             typed = Path.of(text);
         } catch (InvalidPathException e) {
-            refuse(out, "Not a path: " + text);
+            refusePath(out, "Not a path: " + text);
             return null;
         }
         Path base = s.doc().folder();
@@ -830,12 +832,17 @@ public final class Editor {
             return next(f.kind() == Kind.FOLDER ? showFolder(s, f.path(), out) : s, out);
         }
         if (f.kind() == Kind.FOLDER) {
-            return showFolder(s, f.path(), out);
+            return showFolder(s, f.path(), f.why() == Why.GO || f.why() == Why.GO_FOLDER, out);
+        }
+        if (f.why() == Why.GO_BACK) {
+            // An undo going back to a folder that has since gone: nothing is made where it was.
+            refuse(out, "Not there any more: " + f.path());
+            return s;
         }
         boolean folder = f.why() == Why.GO_FOLDER;
         if (f.kind() == Kind.FILE) {
             if (folder) {
-                refuse(out, "A file is there, not a folder: " + f.path().getFileName());
+                refusePath(out, "A file is there, not a folder: " + f.path().getFileName());
                 return s;
             }
             return open(s, new Open(f.path(), true), out);
@@ -844,7 +851,7 @@ public final class Editor {
             out.send(Messages.CREATE_TOPIC, new Create(f.path(), folder ? Made.FOLDER : Made.FILE));
             return s;
         }
-        refuse(out, "No such folder: " + f.path().getParent());
+        refusePath(out, "No such folder: " + f.path().getParent());
         return s;
     }
 
@@ -854,7 +861,7 @@ public final class Editor {
     private static State created(State s, Created c, Out out) {
         String name = String.valueOf(c.path().getFileName());
         if (!c.problem().isEmpty()) {
-            refuse(out, "Could not create " + name + ": " + c.problem());
+            refusePath(out, "Could not create " + name + ": " + c.problem());
             return s;
         }
         if (s.doc().folder() != null) {
@@ -964,15 +971,23 @@ public final class Editor {
         Path file = p.file();
         Path shown = s.doc().folder();
         Path root = p.project().orElse(shown != null && file.startsWith(shown) ? shown : file.getParent());
-        State next = root.equals(shown) ? s : showFolder(s, root, out);
+        State next = root.equals(shown) ? s : showFolder(s, root, true, out);
         out.send(Messages.REVEAL_ROW_TOPIC, new RevealRow(file));
         return next;
     }
 
-    /** Show a folder; the one it replaces becomes recent, and the view hears the recent folders when they change. */
+    /** Show a folder the person did not ask for just now: a session restored, or a command line's. */
     private static State showFolder(State s, Path folder, Out out) {
+        return showFolder(s, folder, false, out);
+    }
+
+    /**
+     * Show a folder; the one it replaces becomes recent, and the view hears the recent folders when they change.
+     * {@code undoable}: the person swapped it, which the view puts in the window's history.
+     */
+    private static State showFolder(State s, Path folder, boolean undoable, Out out) {
         State next = s.withDoc(s.doc().withFolder(folder));
-        out.send(Messages.SHOW_FOLDER_TOPIC, new ShowFolder(folder));
+        out.send(Messages.SHOW_FOLDER_TOPIC, new ShowFolder(folder, undoable));
         if (!next.doc().recent().equals(s.doc().recent())) {
             out.send(Messages.RECENT_TOPIC, new Recent(next.doc().recent()));
         }
@@ -1335,6 +1350,12 @@ public final class Editor {
     /** Say why on the status line, and draw the eye to it. A refusal is not worth a dialog. */
     private static void refuse(Out out, String why) {
         out.send(Messages.STATUS_TOPIC, new Status(why, true));
+    }
+
+    /** What the path bar asked for refused: said, and the view opens the bar again on what was typed. */
+    private static void refusePath(Out out, String why) {
+        refuse(out, why);
+        out.send(Messages.PATH_REFUSED_TOPIC, new PathRefused(why));
     }
 
     private static void caption(State s, Out out) {

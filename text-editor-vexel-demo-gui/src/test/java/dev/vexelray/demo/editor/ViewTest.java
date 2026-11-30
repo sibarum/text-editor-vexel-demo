@@ -28,6 +28,7 @@ import dev.vexelray.gui.core.input.Menu;
 import dev.vexelray.gui.core.input.MenuItem;
 import dev.vexelray.gui.core.drop.DropEffect;
 import dev.vexelray.gui.core.edit.History;
+import dev.vexelray.gui.widget.Breadcrumb;
 import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.Modal;
 import dev.vexelray.gui.widget.Placement;
@@ -54,6 +55,7 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -329,7 +331,7 @@ class ViewTest {
         Navigator nav = wiring.ui().navigator();
         shell.bus().publish(Messages.GO_TOPIC, new Go(a.toString()));
         eventually("a shown", () -> a.equals(nav.folder()));
-        assertEquals("a", nav.chipLabel());
+        assertEquals("a", nav.shownLabel());
 
         tell(Intent.Command.TOGGLE_OPEN);
         Picker picker = nav.picker();
@@ -458,7 +460,103 @@ class ViewTest {
     }
 
     /**
-     * Open offers the scratches once there is one; pressed, they are the folder shown, which the chip calls Scratches,
+     * The path is the folder shown and the one above; the one above, pressed, is Open starting there with the folder
+     * shown selected, and in Open the path ends where its tree starts, so the next press goes further up.
+     */
+    @Test
+    void aFolderAboveOnThePathIsOpenStartingThere() throws Exception {
+        Path a = Files.createDirectories(dir.resolve("p/a")).toAbsolutePath().normalize();
+        Path p = a.getParent();
+        Navigator nav = wiring.ui().navigator();
+        shell.bus().publish(Messages.GO_TOPIC, new Go(a.toString()));
+        eventually("a shown", () -> a.equals(nav.folder()));
+        assertEquals(a, nav.crumbPath().getLast());
+        assertEquals(p, nav.crumbPath().get(nav.crumbPath().size() - 2));
+        assertEquals(1, nav.crumbButtons().size(), "two segments: the one above is the button");
+
+        shell.bus().publish(Breadcrumb.NAVIGATED, new Breadcrumb.Navigated(nav.crumbsAddress(), p));
+        eventually("Open at p, a selected", () -> nav.opened() && a.equals(nav.picker().selected()));
+        assertEquals(p, nav.picker().topFolder());
+        assertEquals(p, nav.crumbPath().getLast(), "the path ends where Open's tree starts");
+        assertEquals(a, nav.folder(), "going up shows nothing");
+
+        shell.bus().publish(Breadcrumb.NAVIGATED, new Breadcrumb.Navigated(nav.crumbsAddress(), dir.toAbsolutePath()));
+        eventually("further up", () -> dir.toAbsolutePath().equals(nav.picker().topFolder()));
+        assertTrue(nav.opened());
+    }
+
+    /**
+     * The pencil turns the path into the bar, holding the whole of it; Escape puts the path back. What Enter asks for
+     * and cannot have leaves the bar up on what was typed; a folder it names is shown, and the path is back.
+     */
+    @Test
+    void thePencilTypesThePathAndARefusalKeepsTheBar() throws Exception {
+        Path a = Files.createDirectory(dir.resolve("a")).toAbsolutePath().normalize();
+        Path b = Files.createDirectory(dir.resolve("b")).toAbsolutePath().normalize();
+        Navigator nav = wiring.ui().navigator();
+        shell.bus().publish(Messages.GO_TOPIC, new Go(a.toString()));
+        eventually("a shown", () -> a.equals(nav.folder()));
+
+        shell.bus().publish(Button.PRESSED, new Button.Pressed(nav.editAddress()));
+        eventually("the bar", nav::editing);
+        assertEquals(a.toString(), nav.pathText());
+        tell(Intent.Command.LEAVE_PATH);
+        eventually("the path back", () -> !nav.editing());
+
+        List<Messages.PathRefused> refused = new CopyOnWriteArrayList<>();
+        shell.bus().subscribe(Messages.PATH_REFUSED_TOPIC, refused::add);
+        shell.bus().publish(Button.PRESSED, new Button.Pressed(nav.editAddress()));
+        eventually("the bar again", nav::editing);
+        String nowhere = dir.resolve("no/such/thing.txt").toString();
+        shell.bus().publish(TextField.SUBMITTED, new TextField.Submitted(nav.pathAddress(), nowhere));
+        eventually("refused", () -> !refused.isEmpty());
+        VexelApplication.frame(shell);
+        assertTrue(nav.editing(), "the bar stays, to be put right");
+        assertTrue(nav.problemText().startsWith("No such folder"), "and says why, under it");
+        shell.bus().publish(TextField.CHANGED, new TextField.Changed(nav.pathAddress(), "C:\else", 99));
+        VexelApplication.frame(shell);
+        assertEquals("", nav.problemText(), "gone once the text is not what was refused");
+        assertEquals(a, nav.folder());
+
+        shell.bus().publish(TextField.SUBMITTED, new TextField.Submitted(nav.pathAddress(), b.toString()));
+        eventually("b shown, and the path back", () -> b.equals(nav.folder()) && !nav.editing());
+        assertEquals(b, nav.crumbPath().getLast());
+    }
+
+    /**
+     * A swap and Open's coming and going are in the window's history: undo goes back to the folder and the place left,
+     * and redo forward again.
+     */
+    @Test
+    void undoGoesBackAcrossASwapAndOpen() throws Exception {
+        Path a = Files.createDirectory(dir.resolve("a")).toAbsolutePath().normalize();
+        Path b = Files.createDirectory(dir.resolve("b")).toAbsolutePath().normalize();
+        Navigator nav = wiring.ui().navigator();
+        var history = shell.gui().history();
+        assertNotNull(history, "the window has a history");
+        shell.bus().publish(Messages.GO_TOPIC, new Go(a.toString()));
+        eventually("a shown", () -> a.equals(nav.folder()));
+        assertFalse(history.status().canUndo(), "no swap from no folder");
+
+        tell(Intent.Command.TOGGLE_OPEN);
+        eventually("Open", nav::opened);
+        shell.bus().publish(Messages.GO_TOPIC, new Go(b.toString()));
+        eventually("b, and Open ended", () -> b.equals(nav.folder()) && !nav.opened());
+
+        assertTrue(history.undo());
+        eventually("a again, in Open as it was left", () -> a.equals(nav.folder()) && nav.opened());
+        assertTrue(history.undo());
+        eventually("a's files", () -> a.equals(nav.folder()) && !nav.opened());
+        assertFalse(history.status().canUndo());
+
+        assertTrue(history.redo());
+        eventually("Open again", nav::opened);
+        assertTrue(history.redo());
+        eventually("b again", () -> b.equals(nav.folder()) && !nav.opened());
+    }
+
+    /**
+     * Open offers the scratches last in Recent once there is one; picked, they are the folder shown, which the path calls Scratches,
      * and leaving them does not make them one of the recent folders.
      */
     @Test
@@ -481,19 +579,22 @@ class ViewTest {
         Files.writeString(scratches().resolve("note.md"), "n");
         tell(Intent.Command.TOGGLE_OPEN);
         eventually("the scratches offered", () -> nav.opened() && nav.picker().scratchesOffered());
-        shell.bus().publish(Button.PRESSED, new Button.Pressed(nav.picker().scratchesAddress()));
+        assertEquals("Scratches", nav.picker().recentLabels().getLast(), "last in Recent");
+        shell.bus().publish(Select.COMMITTED,
+                new Select.Committed(nav.picker().recentAddress(), java.util.Set.of(nav.picker().scratchesFolder())));
         eventually("the scratches shown", () -> scratches().equals(nav.folder()) && !nav.opened());
-        assertEquals("Scratches", nav.chipLabel());
+        assertEquals("Scratches", nav.shownLabel());
 
         shell.bus().publish(Messages.GO_TOPIC, new Go(a.toString()));
         eventually("a again", () -> a.equals(nav.folder()));
-        assertEquals("a", nav.chipLabel());
-        assertEquals(List.of(), nav.picker().recentLabels(), "the scratches are not a recent folder");
+        assertEquals("a", nav.shownLabel());
+        assertEquals(List.of("Scratches"), nav.picker().recentLabels(),
+                "the scratches are offered once, last, and not as a recent folder besides");
     }
 
     /**
-     * Alt+N lays the scratches over the files without showing their folder: the chip says Scratches, a file picked
-     * there opens, and Alt+N again, or the chip released, puts the files back.
+     * Alt+N lays the scratches over the files without showing their folder: their heading says Scratches, a file
+     * picked there opens, and Alt+N again puts the files back.
      */
     @Test
     void altNLaysTheScratchesOverTheFilesAndBack() throws Exception {
@@ -505,7 +606,7 @@ class ViewTest {
 
         tell(Intent.Command.TOGGLE_SCRATCHES);
         eventually("the scratches, listed", () -> nav.scratching() && nav.hasScratchRow(note));
-        assertEquals("Scratches", nav.chipLabel());
+        assertEquals("Scratches", nav.shownLabel());
         assertEquals(a, nav.folder(), "the folder shown is still the one shown");
 
         shell.bus().publish(TreeView.SELECTED, new TreeView.Selected(nav.scratchAddress(), note));
@@ -513,12 +614,7 @@ class ViewTest {
 
         tell(Intent.Command.TOGGLE_SCRATCHES);
         eventually("the files again", () -> !nav.scratching());
-        assertEquals("a", nav.chipLabel());
-
-        tell(Intent.Command.TOGGLE_SCRATCHES);
-        eventually("the scratches again", nav::scratching);
-        shell.bus().publish(Button.TOGGLED, new Button.Toggled(nav.chipAddress(), false));
-        eventually("the chip released for the files", () -> !nav.scratching());
+        assertEquals("a", nav.shownLabel());
     }
 
     /**
@@ -566,7 +662,7 @@ class ViewTest {
         eventually("the scratches", nav::scratching);
         shell.bus().publish(Messages.GO_TOPIC, new Go(b.toString()));
         eventually("b, and its files", () -> b.equals(nav.folder()) && nav.place() == Navigator.Place.FILES);
-        assertEquals("b", nav.chipLabel());
+        assertEquals("b", nav.shownLabel());
     }
 
     /**
@@ -757,7 +853,7 @@ class ViewTest {
         tell(Intent.Command.TOGGLE_SYMBOLS);
         eventually("an answer", () -> !found.isEmpty());
         assertTrue(nav.symbolsUp());
-        assertEquals("p", nav.chipLabel(), "the chip, hidden under Symbols' header, is left as it was");
+        assertEquals("p", nav.shownLabel(), "the path, hidden under Symbols' header, is left as it was");
         assertTrue(found.getLast().indexed());
         assertEquals("p has no index yet",
                 Navigator.note(new Messages.SymbolsFound(root, "", 1, false, List.of(), 0, "")));

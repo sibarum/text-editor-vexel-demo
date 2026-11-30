@@ -36,6 +36,23 @@ class ListFolderTest {
         assertEquals("tree", listed.tree(), "the answer says which tree asked");
     }
 
+    /**
+     * A level says the outermost project at or above it, so whether one is around any of its ancestors is known too:
+     * the navigator's path asks it of each of its folders.
+     */
+    @Test
+    void aLevelSaysWhichOfItsAncestorsAreInAProject() throws IOException {
+        Path outer = Files.createDirectories(dir.resolve("outer"));
+        Files.createFile(outer.resolve("pom.xml"));
+        Path inner = Files.createDirectories(outer.resolve("inner/src"));
+        Files.createFile(outer.resolve("inner/pom.xml"));
+        Listed listed = new ListFolder().run(new Listing("tree", inner, true, false));
+        assertEquals(java.util.Optional.of(outer), listed.outermost(), "the outer project, not the nearer one");
+        assertTrue(listed.inProject(inner.getParent()));
+        assertTrue(listed.inProject(outer));
+        assertTrue(!listed.inProject(dir), "above every project");
+    }
+
     /** A package's folders are one row, named as the package and standing at the deepest of them. */
     @Test
     void aChainOfLoneFoldersIsOneRowNamedAsItsPackage() throws IOException {

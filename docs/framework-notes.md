@@ -248,3 +248,15 @@ What the framework could do: under automation, answer `PickFile` from the drivin
 ottermate verb, `pick <path>` or `pick cancel`, for the next request), as the modals already are trees a script can
 press; and in a background run never open a native picker at all, answering a cancel and logging why, rather than
 take the person's screen.
+
+## FN-20 · Escape on an open context menu also runs a focused Escape claim under it 🔬
+
+The navigator's path offers a folder's menu on each folder, and in Open the tree under it claims Escape while focused
+(back to the files). Right-clicking a folder on the path and pressing Escape to dismiss the menu also left Open: the
+tree still holds the keyboard while the menu is up, and `InputDispatcher` ranks a `FOCUSED` claim over the menu's
+`VISIBLE` one (`ContextMenu`, "Dismissal is claims"), so Escape is the tree's. Seen 2026-11-27 with ottermate. The same
+was already true of Open's own rows, whose menus are older than the path's; nothing was worked around.
+
+What the framework could do: while a menu is open it is the innermost thing the person is dealing with, so its Escape
+(and its walking keys) should outrank every claim under it, for instance a `MODAL`-like scope above `FOCUSED` that only
+an open popup takes, or the menu taking focus while open and handing it back as it closes.

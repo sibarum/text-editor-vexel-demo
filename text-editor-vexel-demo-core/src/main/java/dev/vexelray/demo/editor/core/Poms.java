@@ -36,6 +36,20 @@ final class Poms {
         return null;
     }
 
+    /**
+     * The highest folder at or above {@code folder} with a {@code pom.xml}, or null for none: a Maven project is at or
+     * above one of {@code folder}'s ancestors exactly when that ancestor is at or under this one.
+     */
+    static Path outermostOf(Path folder) {
+        Path found = null;
+        for (Path p = folder == null ? null : folder.toAbsolutePath().normalize(); p != null; p = p.getParent()) {
+            if (Files.isRegularFile(p.resolve("pom.xml"))) {
+                found = p;
+            }
+        }
+        return found;
+    }
+
     /** A Maven project with nothing in it yet at {@code at}: its pom, and the two source roots. */
     static String project(Path at, String nl) throws IOException {
         Files.createDirectory(at);
