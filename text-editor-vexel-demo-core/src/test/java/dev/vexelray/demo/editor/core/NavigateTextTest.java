@@ -10,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -102,12 +103,32 @@ class NavigateTextTest {
     }
 
     @Test
-    void severalExportersAreNamedAndNothingIsImported() throws IOException {
+    void severalExportersAreOfferedToChooseFromAtTheName() throws IOException {
         Files.writeString(app.resolveSibling("books.ptf"), BOOKS);
         Files.writeString(app.resolveSibling("ledger.ptf"), BOOKS.replace("my.books", "my.ledger"));
-        Navigated n = at("total(41)\n", "total", 0);
-        assertEquals(Kind.SAY, n.kind());
-        assertTrue(n.message().contains("my.books") && n.message().contains("my.ledger"), n.message());
+        String text = "total(41)\n";
+        Navigated n = at(text, "total", 0);
+        assertEquals(Kind.CHOOSE, n.kind(), n.message());
+        assertEquals(List.of("my.books", "my.ledger"), n.choices());
+        assertEquals("total", text.substring(n.start(), n.end()), "offered at the name");
+        assertEquals("", n.insert(), "and nothing is changed yet");
+    }
+
+    @Test
+    void theModuleChosenIsTheOneRequired() throws IOException {
+        Files.writeString(app.resolveSibling("books.ptf"), BOOKS);
+        Files.writeString(app.resolveSibling("ledger.ptf"), BOOKS.replace("my.books", "my.ledger"));
+        String text = "total(41)\n";
+        Navigate asked = new Navigate("doc", text, 3, 2, app);
+        Navigated n = job.run(asked.from("my.ledger"));
+        assertEquals(Kind.IMPORT, n.kind(), n.message());
+        assertEquals(3, n.version(), "an answer to the question first asked");
+        String after = text.substring(0, n.start()) + n.insert() + text.substring(n.end());
+        assertEquals("requires my.ledger.{total}\ntotal(41)\n", after);
+
+        Navigated gone = job.run(asked.from("my.nowhere"));
+        assertEquals(Kind.SAY, gone.kind(), "a module that does not export it is not required");
+        assertTrue(gone.message().contains("my.nowhere"), gone.message());
     }
 
     @Test

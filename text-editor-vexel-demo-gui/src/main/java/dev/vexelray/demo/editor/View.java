@@ -70,6 +70,7 @@ import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.drop.DropEffect;
 import dev.vexelray.gui.core.edit.History;
 import dev.vexelray.gui.core.input.ClaimScope;
+import dev.vexelray.gui.core.input.Menu;
 import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.keymap.Keymap;
 import dev.vexelray.gui.widget.Breadcrumb;
@@ -801,6 +802,29 @@ final class View {
                 say(m);
             } else {
                 ui.status("The text changed before the import was added: Ctrl+Enter again", true);
+            }
+        }
+
+        /**
+         * Several modules export the name: a menu of them under it, opened as from the keyboard. Each line asks the same
+         * question again with the module chosen ({@link Navigate#from}), and its answer is an {@link #imported} edit,
+         * refused there if the text has changed meanwhile.
+         */
+        @Override
+        public void choose(Navigated m) {
+            if (from.readOnly()) {
+                ui.status(from.name() + " is a built-in module's source, to be read; it is not changed", true);
+                return;
+            }
+            if (asked == null || !asked.field().equals(m.field()) || asked.version() != m.version()) {
+                return;   // an answer to an older Ctrl+Enter: the one asked since will answer for itself
+            }
+            Menu.Builder menu = Menu.builder();
+            for (String module : m.choices()) {
+                menu.item(module, navigate, asked.from(module));
+            }
+            if (from.field.menuAt(m.start(), menu.build())) {
+                say(m);
             }
         }
 

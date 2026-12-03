@@ -24,7 +24,9 @@ import java.util.Optional;
  *   <li>in scope (declared here or already required): the declaration, in the project's file that has it, or
  *       in a built-in module's source;</li>
  *   <li>not in scope and exported by one module: the edit that requires it from there;</li>
- *   <li>exported by several: their names, to choose from by hand (a menu at the caret is FN-14);</li>
+ *   <li>exported by several: their names, this project's first, to choose from in a menu at the name; the choice
+ *       comes back as the same {@link Navigate} with {@link Navigate#from} set, and is answered with the edit that
+ *       requires the name from there;</li>
  *   <li>not importable but declared somewhere it can be found: the declaration;</li>
  *   <li>a primitive, or nothing found: something to say.</li>
  * </ul>
@@ -64,14 +66,26 @@ public final class NavigateText {
         }
         String name = n.text().substring(word[0], word[1]);
         try {
-            return navigate(n, name);
+            return n.from().isEmpty() ? navigate(n, name, word) : chosen(n, name);
         } catch (RuntimeException | LinkageError | StackOverflowError e) {
             LOG.warn("going to {} in {} failed: {}", name, n.path(), e.toString());
             return Navigated.say(n, "Could not look up '" + name + "': " + e);
         }
     }
 
-    private Navigated navigate(Navigate n, String name) {
+    /**
+     * The module the person chose from a {@link Kind#CHOOSE}: the edit that requires the name from it, if it still
+     * exports it (a file may have changed since the choice was offered).
+     */
+    private static Navigated chosen(Navigate n, String name) {
+        Path dir = CheckText.scope(n.path().toAbsolutePath());
+        if (!DefinitionNavigator.builtinsOnly().exporters(n.text(), name, dir).contains(n.from())) {
+            return Navigated.say(n, n.from() + " no longer exports '" + name + "'");
+        }
+        return imported(n, name, n.from());
+    }
+
+    private Navigated navigate(Navigate n, String name, int[] word) {
         String text = n.text();
         if (DefinitionNavigator.isPrimitive(name)) {
             return Navigated.say(n, "'" + name + "' is built into the language: it has no source and needs no import");
@@ -91,8 +105,9 @@ public final class NavigateText {
             return imported(n, name, exporters.getFirst());
         }
         if (exporters.size() > 1) {
-            return Navigated.say(n, "'" + name + "' is exported by " + String.join(" and ", exporters)
-                    + ": add the requires for the one you mean");
+            return new Navigated(n.field(), n.version(), Kind.CHOOSE, Optional.empty(), word[0], word[1], "",
+                    "'" + name + "' is exported by " + exporters.size() + " modules: choose one to require it from",
+                    exporters);
         }
         return open(n, name, navigator.resolve(text, name, dir), dir);
     }

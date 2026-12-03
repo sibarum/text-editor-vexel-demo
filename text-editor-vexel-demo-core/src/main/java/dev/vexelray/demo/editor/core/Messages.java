@@ -664,24 +664,48 @@ public final class Messages {
 
     /**
      * Go to the definition of the name at {@code caret}, or import it ({@link NavigateText}): Ctrl+Enter in a document,
-     * with its text as of {@code version}, as the file at {@code path}.
+     * with its text as of {@code version}, as the file at {@code path}. {@code from} is empty for Ctrl+Enter itself,
+     * and names a module when the person chose it from a {@link Navigated.Kind#CHOOSE}'s menu: then the answer is the
+     * edit that requires the name from that module.
      */
     public static final Topic<Navigate> NAVIGATE_TOPIC = Topic.edge(Navigate.class);
 
-    public record Navigate(String field, String text, long version, int caret, Path path) {
+    public record Navigate(String field, String text, long version, int caret, Path path, String from) {
+
+        /** Ctrl+Enter: go to the name at the caret, or import it from the one module that exports it. */
+        public Navigate(String field, String text, long version, int caret, Path path) {
+            this(field, text, version, caret, path, "");
+        }
+
+        /** The same question, answered by requiring the name from {@code module}. */
+        public Navigate from(String module) {
+            return new Navigate(field, text, version, caret, path, module);
+        }
     }
 
     /**
      * What {@link Navigate} found, for the text as of {@code version}: a place in this document ({@link Kind#HERE},
      * {@code [start, end)}), a place in another file ({@link Kind#THERE}, {@code file} and {@code [start, end)} in it),
-     * an edit that adds the import ({@link Kind#IMPORT}: {@code [start, end)} of this text becomes {@code insert}), or
-     * only something to say ({@link Kind#SAY}). {@code message} is said on the status line in every case, and is
-     * empty when there is nothing to say.
+     * an edit that adds the import ({@link Kind#IMPORT}: {@code [start, end)} of this text becomes {@code insert}), the
+     * modules that export the name, to choose which to import it from ({@link Kind#CHOOSE}: {@code choices}, this
+     * project's first, and {@code [start, end)} the name, where the choice is offered), or only something to say
+     * ({@link Kind#SAY}). {@code message} is said on the status line in every case, and is empty when there is
+     * nothing to say.
      */
     public static final Topic<Navigated> NAVIGATED_TOPIC = Topic.edge(Navigated.class);
 
     public record Navigated(String field, long version, Kind kind, Optional<Path> file, int start, int end,
-                            String insert, String message) {
+                            String insert, String message, List<String> choices) {
+
+        public Navigated {
+            choices = List.copyOf(choices);
+        }
+
+        /** An answer with nothing to choose from: every kind but {@link Kind#CHOOSE}. */
+        public Navigated(String field, long version, Kind kind, Optional<Path> file, int start, int end,
+                         String insert, String message) {
+            this(field, version, kind, file, start, end, insert, message, List.of());
+        }
 
         /** What was found; each kind hands the answer to its own method of a {@link Sink}, so nothing switches on it. */
         public enum Kind {
@@ -703,6 +727,12 @@ public final class Messages {
                     sink.imported(m);
                 }
             },
+            CHOOSE {
+                @Override
+                void to(Navigated m, Sink sink) {
+                    sink.choose(m);
+                }
+            },
             SAY {
                 @Override
                 void to(Navigated m, Sink sink) {
@@ -720,6 +750,8 @@ public final class Messages {
             void there(Navigated m);
 
             void imported(Navigated m);
+
+            void choose(Navigated m);
 
             void say(Navigated m);
         }

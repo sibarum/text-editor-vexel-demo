@@ -1202,4 +1202,26 @@ class ViewTest {
         b.field.history().undo();
         eventually("taken out again", () -> b.field.text().equals("total(41)\n"));
     }
+
+    /** The menu open in the window now, or null. */
+    private dev.vexelray.gui.widget.ContextMenu openMenu() {
+        return dev.vexelray.gui.core.spi.Seams.of(shell.gui()).menus() instanceof dev.vexelray.gui.widget.ContextMenu m
+                && m.isOpen() ? m : null;
+    }
+
+    @Test
+    void ctrlEnterOnANameTwoModulesExportOffersBothAndRequiresTheOneChosen() throws Exception {
+        Files.writeString(dir.resolve("books.ptf"), BOOKS);
+        Files.writeString(dir.resolve("ledger.ptf"), BOOKS.replace("my.books", "my.ledger"));
+        Buffer b = opened(Files.writeString(dir.resolve("app.ptf"), "total(41)\n"));
+        goTo(b, "total", 0);
+        eventually("a menu of the two", () -> openMenu() != null);
+        var menu = openMenu();
+        assertEquals(List.of("my.books", "my.ledger"),
+                menu.items().stream().map(dev.vexelray.gui.core.input.MenuItem::label).toList());
+        assertEquals("total(41)\n", b.field.text(), "nothing is required before a choice");
+
+        menu.items().get(1).action().run();
+        eventually("the one chosen required", () -> b.field.text().equals("requires my.ledger.{total}\ntotal(41)\n"));
+    }
 }

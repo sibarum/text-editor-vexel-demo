@@ -313,8 +313,10 @@ Ctrl+Enter on a name in a `.ptf` is the Pontif Editor's navigate-or-import, thro
 `DefinitionNavigator` (`NavigateText`). Declared in the file, the caret goes to it; in scope, its declaration opens, in
 the project's file that has it (found as checking finds it) or, for a built-in module, in that module's source, written to `pontif-builtins`
 beside the scratches in the IDE's home and shown read-only; not in scope and exported by one module, the `requires`
-is added as one edit (Ctrl+Z takes it out) and Ctrl+Enter again goes to it. Exported by several, they are named on
-the status line and nothing is added (a chooser at the caret is FN-14). The answer is one `Navigated` with a `Kind`,
+is added as one edit (Ctrl+Z takes it out) and Ctrl+Enter again goes to it. Exported by several, a menu of them, this
+project's first, hangs under the name (`TextField.menuAt`), opened as from the keyboard: Up and Down, Enter takes one,
+Escape leaves the text as it was. A line sends the same `Navigate` again with the module chosen (`from`), and its
+answer is that import, refused if the text changed meanwhile. The answer is one `Navigated` with a `Kind`,
 which hands it to the view's `Navigated.Sink`, so nothing switches on it. An answer is applied only while the field
 still says the text it was about: a field's change version also counts caret moves (FN-15).
 

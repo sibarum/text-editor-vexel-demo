@@ -170,7 +170,12 @@ not what any editor's reader expects, and the ground is also how the buffer tell
 The fix is an underline colour of its own on `Span` (and, as most editors draw one, a wavy style), so that a problem
 is one span laid over the colours rather than a second kind of colour.
 
-## FN-14 · A menu cannot be opened at the caret from a key 🔬
+## FN-14 · A menu cannot be opened at the caret from a key 🔬 (fixed 2026-12-03)
+
+*Fixed in vexelray-gui `ff1d57a7`: `TextField.menuAt(offset, menu)` hangs a declared menu from under the character at
+`offset`, from the field's laid-out text, with its first line under the keyboard. Ctrl+Enter on a name that several
+modules export now offers them there (`Navigated.Kind.CHOOSE`), and the one chosen is required (checked with
+ottermate). Kept below as found.*
 
 Ctrl+Enter on a name that two modules export should offer a choice of the two, as the Pontif Editor's chooser does,
 at the name. `ContextMenu.present` takes a `ClickEvent` and floats the menu at the pointer, so a menu has to come from
