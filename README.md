@@ -297,8 +297,11 @@ sends can block.
 the view asks `MarkText` for them on the offload lane, and applies the answer only if the field still says the text it
 was computed for. The text is never changed; the field draws the colours and moves each span with its text as you type. A `.txt` file gets none.
 
-A Pontif file is also checked as it is typed: `CheckText` compiles the text, saved or not, as the file would be (its
-folder is where what it `requires` is found), with `pontif-compiler`, and puts the error where the Pontif Editor puts it
+A Pontif file is also checked as it is typed: `CheckText` compiles the text, saved or not, as the file would be, with
+`pontif-compiler`. What it `requires` is found in its project, the nearest folder above it with a `module.toml`, which
+is what `pontif run` compiles, or, in no project, its own folder: any `.ptf` below that folder whose `module` header
+names the module, since a module is named by its header and not by its folder (`CheckText.scope`). The error is put
+where the Pontif Editor puts it
 (`pontif-tooling`'s `PontifProblems`). The problem is underlined on a faint `DANGER` ground and said on the status
 line (`status.problem`). One check is in flight per document, and its answer sends the next, for the text as it is
 then, so a burst of typing costs two compiles, not one a keystroke (FN-12). The colours and the problems are two
@@ -308,7 +311,7 @@ answers into the field's one list of spans, so each replaces only its own kind (
 
 Ctrl+Enter on a name in a `.ptf` is the Pontif Editor's navigate-or-import, through the same `pontif-tooling`
 `DefinitionNavigator` (`NavigateText`). Declared in the file, the caret goes to it; in scope, its declaration opens, in
-the file beside this one that has it or, for a built-in module, in that module's source, written to `pontif-builtins`
+the project's file that has it (found as checking finds it) or, for a built-in module, in that module's source, written to `pontif-builtins`
 beside the scratches in the IDE's home and shown read-only; not in scope and exported by one module, the `requires`
 is added as one edit (Ctrl+Z takes it out) and Ctrl+Enter again goes to it. Exported by several, they are named on
 the status line and nothing is added (a chooser at the caret is FN-14). The answer is one `Navigated` with a `Kind`,

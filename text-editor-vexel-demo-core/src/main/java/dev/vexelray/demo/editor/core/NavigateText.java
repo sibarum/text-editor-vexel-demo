@@ -17,11 +17,11 @@ import java.util.Optional;
 /**
  * Ctrl+Enter on a name in a Pontif document: go to its definition, or add the {@code requires} that brings it in. The
  * Pontif Editor's navigate-or-import, through the same {@code pontif-tooling} {@link DefinitionNavigator}, over the
- * built-in modules and the document's own folder:
+ * built-in modules and the document's project ({@link CheckText#scope}, the modules {@code pontif run} sees):
  *
  * <ul>
  *   <li>declared in this document: the place in it;</li>
- *   <li>in scope (declared here or already required): the declaration, in the file beside this one that has it, or
+ *   <li>in scope (declared here or already required): the declaration, in the project's file that has it, or
  *       in a built-in module's source;</li>
  *   <li>not in scope and exported by one module: the edit that requires it from there;</li>
  *   <li>exported by several: their names, to choose from by hand (a menu at the caret is FN-14);</li>
@@ -33,7 +33,7 @@ import java.util.Optional;
  * and opened from there. A document in that folder is read-only ({@code Buffer}), and is written afresh each time, so
  * it always says what the compiler the IDE carries says.
  *
- * <p>A job because the search parses the folder's modules and may write a file. Nothing found is an answer.
+ * <p>A job because the search parses the project's modules and may write a file. Nothing found is an answer.
  */
 @Job
 public final class NavigateText {
@@ -81,7 +81,7 @@ public final class NavigateText {
             return new Navigated(n.field(), n.version(), Kind.HERE, Optional.empty(), local.get()[0], local.get()[1],
                     "", "");
         }
-        Path dir = n.path().toAbsolutePath().getParent();
+        Path dir = CheckText.scope(n.path().toAbsolutePath());
         DefinitionNavigator navigator = DefinitionNavigator.builtinsOnly();
         if (DefinitionNavigator.inScope(text, name)) {
             return open(n, name, navigator.resolve(text, name, dir), dir);

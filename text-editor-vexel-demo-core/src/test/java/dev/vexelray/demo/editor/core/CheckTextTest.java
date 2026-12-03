@@ -62,6 +62,32 @@ class CheckTextTest {
     }
 
     @Test
+    void aModuleAnywhereInTheProjectIsFoundAsPontifRunFindsIt() throws IOException {
+        Files.writeString(dir.resolve("module.toml"), "name = \"app\"\n");
+        Path lib = Files.createDirectories(dir.resolve("lib/money"));
+        Files.writeString(lib.resolve("books.ptf"), "module my.books\nexports @.{total}\n\nfunction total(n:Int):Int -> n + 1\n");
+        Path app = Files.createDirectories(dir.resolve("src/app")).resolve("app.ptf");
+        String text = "requires my.books.{total}\n\ntotal(41)\n";
+        assertEquals(List.of(), CheckText.problems(text, app), "the project is the folder with the module.toml");
+        assertEquals(dir, CheckText.scope(app));
+        assertEquals("src/app/app.ptf", CheckText.label(dir, app));
+
+        Files.delete(dir.resolve("module.toml"));
+        assertEquals(app.getParent(), CheckText.scope(app), "in no project, a file's own folder");
+        assertFalse(CheckText.problems(text, app).isEmpty(), "and lib/ is not below it");
+    }
+
+    @Test
+    void theDocumentIsCheckedAsTypedNotAsItsCopyOnDisk() throws IOException {
+        // The file's saved copy declares the same namespace; were it not known as the document's own, its
+        // declarations would be merged in beside the ones typed, and every one of them declared twice.
+        Files.writeString(dir.resolve("module.toml"), "name = \"app\"\n");
+        String saved = "module my.app\n\nfunction greet(n:Int):Int -> n + 1\n\ngreet(41)\n";
+        Path app = Files.writeString(Files.createDirectories(dir.resolve("src")).resolve("app.ptf"), saved);
+        assertEquals(List.of(), CheckText.problems(saved.replace("41", "42"), app));
+    }
+
+    @Test
     void onlyPontifIsChecked() {
         assertEquals(List.of(), CheckText.problems("main ( nonExistentFn(1) )", dir.resolve("notes.txt")));
         assertTrue(CheckText.checks(Path.of("a.ptf")));

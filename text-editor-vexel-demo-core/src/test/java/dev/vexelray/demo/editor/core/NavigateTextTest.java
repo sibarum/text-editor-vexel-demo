@@ -87,6 +87,21 @@ class NavigateTextTest {
     }
 
     @Test
+    void aModuleAnywhereInTheProjectIsGoneToAndImportedFrom() throws IOException {
+        Files.writeString(dir.resolve("module.toml"), "name = \"app\"\n");
+        Path books = Files.writeString(Files.createDirectories(dir.resolve("lib/money")).resolve("books.ptf"), BOOKS);
+        Navigated there = at("requires my.books.{total}\n\ntotal(41)\n", "total", 1);
+        assertEquals(Kind.THERE, there.kind(), there.message());
+        assertEquals(books, there.file().orElseThrow());
+        assertEquals("total", BOOKS.substring(there.start(), there.end()));
+        assertTrue(there.message().contains("lib/money/books.ptf"), there.message());
+
+        Navigated imported = at("total(41)\n", "total", 0);
+        assertEquals(Kind.IMPORT, imported.kind(), imported.message());
+        assertEquals("requires my.books.{total}\n", imported.insert());
+    }
+
+    @Test
     void severalExportersAreNamedAndNothingIsImported() throws IOException {
         Files.writeString(app.resolveSibling("books.ptf"), BOOKS);
         Files.writeString(app.resolveSibling("ledger.ptf"), BOOKS.replace("my.books", "my.ledger"));

@@ -16,8 +16,9 @@ import java.util.List;
  * {@code pontif run} makes ({@code pontif-compiler}), with the error put where the Pontif Editor puts it
  * ({@code pontif-tooling}'s {@link PontifProblems}). Pontif is the only language checked so far.
  *
- * <p>The text is compiled as the file it came from, by its name and with its folder to find what it
- * {@code requires}, so a sibling module is read from disk while the document itself is what is typed, saved or not.
+ * <p>The text is compiled as the file it came from, named by its path in its project and with the project's
+ * modules to find what it {@code requires} ({@link #scope}), so another module is read from disk while the document
+ * itself is what is typed, saved or not.
  *
  * <p>A compile is the whole program each time: well under a millisecond for a small file, 70 ms or so for a large
  * module. The view keeps one check in flight per document, so a burst of typing costs one compile and then one more
@@ -38,6 +39,21 @@ public final class CheckText {
         return path != null && String.valueOf(path.getFileName()).endsWith(".ptf");
     }
 
+    /**
+     * Where the modules a Pontif file can reach are found: its project, the nearest folder above it with a
+     * {@code module.toml}, which is what {@code pontif run} compiles; else, for a file in no project, its own folder.
+     * Every {@code .ptf} anywhere under it is a candidate, since a module is named by its header, not its folder.
+     */
+    static Path scope(Path file) {
+        Path root = Runs.pontifRoot(null, file);
+        return root != null ? root : file.getParent();
+    }
+
+    /** {@code file} as the compiler names a module's file: its path from {@code scope}, with {@code /}. */
+    static String label(Path scope, Path file) {
+        return scope.relativize(file).toString().replace('\\', '/');
+    }
+
     public Checked run(Check check) {
         return new Checked(check.field(), check.version(), problems(check.text(), check.path()));
     }
@@ -47,9 +63,9 @@ public final class CheckText {
             return List.of();
         }
         Path file = path.toAbsolutePath();
+        Path scope = scope(file);
         try {
-            return PontifProblems.check(new PontifCompiler(), text, String.valueOf(file.getFileName()),
-                            file.getParent())
+            return PontifProblems.check(new PontifCompiler(), text, label(scope, file), scope)
                     .stream().map(p -> new Problem(p.start(), p.end(), p.message())).toList();
         } catch (RuntimeException | LinkageError | StackOverflowError e) {
             LOG.warn("the Pontif compiler failed on {}: {}", file, e.toString());
