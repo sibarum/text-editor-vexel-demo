@@ -34,6 +34,10 @@ import dev.vexelray.demo.editor.core.Messages.Navigated;
 import dev.vexelray.demo.editor.core.Messages.NewScratch;
 import dev.vexelray.demo.editor.core.Messages.Open;
 import dev.vexelray.demo.editor.core.Messages.Picture;
+import dev.vexelray.demo.editor.core.CheckText;
+import dev.vexelray.demo.editor.core.Messages.FileProblem;
+import dev.vexelray.demo.editor.core.Messages.ProjectCheckWanted;
+import dev.vexelray.demo.editor.core.Messages.ProjectChecked;
 import dev.vexelray.demo.editor.core.Messages.Pictured;
 import dev.vexelray.demo.editor.core.Messages.Plain;
 import dev.vexelray.demo.editor.core.Messages.Recent;
@@ -163,6 +167,7 @@ final class View {
     private final Sender<IndexWanted> indexWanted;
     private final Sender<HandTo> handTo;
     private final Sender<GitStatusWanted> gitStatusWanted;
+    private final Sender<ProjectCheckWanted> projectCheckWanted;
     private final Sender<TreeView.Inks> inks;
     private final Sender<SymbolsWanted> symbolsWanted;
     /** Welcome…, from the View menu: the editor puts Welcome up again. */
@@ -176,6 +181,14 @@ final class View {
     private boolean pathAsked;
     /** How many times git's status has been asked for: an answer to any but the last is stale, and left. */
     private long gitAsked;
+    /** How many times the project check has been asked for: an answer to any but the last is stale, and left. */
+    private long projectAsked;
+    /** Whether a project check is under way; one at a time, since each compiles every file. */
+    private boolean projectChecking;
+    /** Whether another is wanted once it is answered: something changed while it was under way. */
+    private boolean projectAgain;
+    /** What the project check last said on the status line, so the same is not said again on every save. */
+    private String projectSaid = "";
     /** How many times Symbols has asked: an answer to any but the last is stale, and left. */
     private long symbolsAsked;
     /**
@@ -231,7 +244,9 @@ final class View {
          Sender<ScratchFolderWanted> scratchFolderWanted, Sender<RunsWanted> runsWanted, Sender<RunThis> runThis,
          Sender<WindowCommand> windows, Sender<IndexWanted> indexWanted, Sender<HandTo> handTo,
          Sender<GitStatusWanted> gitStatusWanted, Sender<TreeView.Inks> inks, Sender<SymbolsWanted> symbolsWanted,
-         Sender<RevealAsked> revealAsked, Sender<WelcomeAsked> welcomeAsked, Sender<Placed> placed) {
+         Sender<RevealAsked> revealAsked, Sender<WelcomeAsked> welcomeAsked, Sender<Placed> placed,
+         Sender<ProjectCheckWanted> projectCheckWanted) {
+        this.projectCheckWanted = projectCheckWanted;
         this.placed = placed;
         this.welcomeAsked = welcomeAsked;
         this.symbolsWanted = symbolsWanted;
@@ -548,6 +563,7 @@ final class View {
             if (m.roots() && m.dir().equals(nav.folder())) {
                 ui.newMenu(true, m.inProject(), intents);
                 wantGit();   // the folder shown, listed again: what git says of it may have changed too
+                wantProjectCheck();   // and which of its Pontif files compile
                 if (m.inProject()) {
                     index(m.dir(), false);   // and its project's index, which Symbols reads, may have too
                 }
@@ -633,6 +649,9 @@ final class View {
         if (m.problem().isEmpty() && m.path().getParent() != null
                 && (name.endsWith(".java") || name.equals("pom.xml"))) {
             index(m.path().getParent(), false);
+        }
+        if (m.problem().isEmpty() && CheckText.checks(m.path())) {
+            wantProjectCheck();   // a Pontif file saved: what the project's other files compile against changed
         }
     }
 
@@ -1290,6 +1309,61 @@ final class View {
         if (nav.folder() != null) {
             gitStatusWanted.send(new GitStatusWanted(nav.folder(), ++gitAsked));
         }
+    }
+
+    // ------------------------------------------------------------------ Pontif files that do not compile
+
+    /**
+     * Ask which Pontif files of the project around the folder shown do not compile ({@code CheckProject}): when its top
+     * level is listed and when a Pontif file is saved. One at a time: one asked for while another is under way is
+     * asked once that is answered, however many saves wanted it.
+     */
+    private void wantProjectCheck() {
+        if (nav.folder() == null) {
+            return;
+        }
+        if (projectChecking) {
+            projectAgain = true;
+        } else {
+            projectChecking = true;
+            projectCheckWanted.send(new ProjectCheckWanted(nav.folder(), ++projectAsked));
+        }
+    }
+
+    /**
+     * Which Pontif files do not compile: their rows, and the folders above them, take the danger ink, and a change in
+     * what is wrong is said on the status line. Then the next check, if one is waiting.
+     */
+    @Subscribe
+    public void projectChecked(ProjectChecked m) {
+        projectChecking = false;
+        if (m.asked() == projectAsked) {
+            nav.checked(m);
+            inks.send(nav.inks());
+            String said = projectSays(m);
+            if (!said.equals(projectSaid)) {
+                if (!said.isEmpty() || !projectSaid.isEmpty()) {
+                    ui.status(said.isEmpty() ? "Every Pontif file compiles" : said, !said.isEmpty());
+                }
+                projectSaid = said;
+            }
+        }
+        if (projectAgain) {
+            projectAgain = false;
+            wantProjectCheck();
+        }
+    }
+
+    /** What a project check says on the status line: how many files do not compile and the first; empty for none. */
+    static String projectSays(ProjectChecked m) {
+        if (m.problems().isEmpty() || m.project().isEmpty()) {
+            return "";
+        }
+        FileProblem first = m.problems().get(0);
+        long files = m.problems().stream().filter(p -> p.file().isPresent()).count();
+        String where = first.file().map(f -> m.project().get().relativize(f).toString().replace('\\', '/') + ": ").orElse("");
+        String count = files <= 1 ? "" : files + " Pontif files do not compile. ";
+        return count + where + first.message();
     }
 
     /** What git says: every row listed so far takes its ink from it. An answer to an older question is left. */

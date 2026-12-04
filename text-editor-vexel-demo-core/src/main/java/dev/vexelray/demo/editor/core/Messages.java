@@ -663,6 +663,35 @@ public final class Messages {
     }
 
     /**
+     * Check every Pontif file of the project {@code folder} is in, as each is on disk ({@link CheckProject}): what is
+     * open is checked as it is typed ({@link Check}), and this finds the rest. {@code asked} counts the questions, so
+     * an answer to any but the last is left.
+     */
+    public static final Topic<ProjectCheckWanted> PROJECT_CHECK_WANTED_TOPIC = Topic.edge(ProjectCheckWanted.class);
+
+    public record ProjectCheckWanted(Path folder, long asked) {
+    }
+
+    /**
+     * What {@link ProjectCheckWanted} found: the project's root, empty when {@code folder} is in no Pontif project, and
+     * each of its files that does not compile, by path order. No problems when every one compiles.
+     */
+    public static final Topic<ProjectChecked> PROJECT_CHECKED_TOPIC = Topic.edge(ProjectChecked.class);
+
+    public record ProjectChecked(Path folder, long asked, Optional<Path> project, List<FileProblem> problems) {
+        public ProjectChecked {
+            problems = List.copyOf(problems);
+        }
+    }
+
+    /**
+     * A file that does not compile, and the compiler's first error in it. {@code file} is empty for an error that
+     * belongs to the project rather than to one of its files.
+     */
+    public record FileProblem(Optional<Path> file, String message) {
+    }
+
+    /**
      * Go to the definition of the name at {@code caret}, or import it ({@link NavigateText}): Ctrl+Enter in a document,
      * with its text as of {@code version}, as the file at {@code path}. {@code from} is empty for Ctrl+Enter itself,
      * and names a module when the person chose it from a {@link Navigated.Kind#CHOOSE}'s menu: then the answer is the

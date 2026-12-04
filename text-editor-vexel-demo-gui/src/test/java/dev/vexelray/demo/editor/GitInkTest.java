@@ -10,7 +10,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A navigator row's ink, from what git says ({@link Navigator#ink}). */
 class GitInkTest {
@@ -20,6 +22,15 @@ class GitInkTest {
 
     private Status status(Change... changes) {
         return new Status(root, new Status.Branch("main", "0", null, 0, 0), List.of(changes));
+    }
+
+    @Test
+    void aPontifFileThatDoesNotCompileAndEveryFolderAboveItAreBroken() {
+        java.util.Set<Path> broken = java.util.Set.of(root.resolve("src/deep/bad.ptf"));
+        assertTrue(Navigator.broken(broken, root.resolve("src/deep/bad.ptf")));
+        assertTrue(Navigator.broken(broken, root.resolve("src")), "a folder with one inside");
+        assertFalse(Navigator.broken(broken, root.resolve("src/good.ptf")));
+        assertFalse(Navigator.broken(broken, root.resolve("lib")));
     }
 
     @Test

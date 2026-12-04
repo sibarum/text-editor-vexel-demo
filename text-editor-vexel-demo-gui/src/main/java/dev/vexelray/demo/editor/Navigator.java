@@ -5,6 +5,8 @@ import dev.vexelray.demo.editor.core.ListFolder;
 import dev.sibarum.suite.git.Status;
 import dev.vexelray.demo.editor.core.Messages.App;
 import dev.vexelray.demo.editor.core.Messages.Declaration;
+import dev.vexelray.demo.editor.core.Messages.FileProblem;
+import dev.vexelray.demo.editor.core.Messages.ProjectChecked;
 import dev.vexelray.demo.editor.core.Messages.GitStatusRead;
 import dev.vexelray.demo.editor.core.Messages.Item;
 import dev.vexelray.demo.editor.core.Messages.Listed;
@@ -244,6 +246,8 @@ final class Navigator {
     private final Map<Path, Path> folded = new HashMap<>();
     /** What git last said of the folder shown, or null: outside a repository, or before it answers. */
     private Status git;
+    /** The Pontif files of the folder shown that do not compile, as the project check last said ({@code CheckProject}). */
+    private Set<Path> broken = Set.of();
     /** The folder shown, or null for none yet. */
     private Path folder;
     /** The file a reveal is walking to, to ring when the walk lands. */
@@ -1038,6 +1042,7 @@ final class Navigator {
         folder = shown;
         if (another) {
             git = null;   // another folder's colours are not this one's; its own status is asked for
+            broken = Set.of();   // and so is its own check
             listed.clear();
             folded.clear();
         }
@@ -1135,9 +1140,38 @@ final class Navigator {
     private TreeView.Inks inks(java.util.Collection<Path> paths) {
         Map<Object, Role> inks = new java.util.HashMap<>();
         for (Path p : paths) {
-            inks.put(p, ink(git, p, folders.contains(p)));
+            inks.put(p, broken(broken, p) ? Role.DANGER : ink(git, p, folders.contains(p)));
         }
         return new TreeView.Inks(treeAddress(), inks);
+    }
+
+    /**
+     * What the project check said of the folder shown: which of its Pontif files do not compile, for the rows' inks.
+     * An answer about another folder is left.
+     */
+    void checked(ProjectChecked checked) {
+        if (!checked.folder().equals(folder)) {
+            return;
+        }
+        Set<Path> files = new HashSet<>();
+        for (FileProblem p : checked.problems()) {
+            p.file().ifPresent(files::add);
+        }
+        broken = Set.copyOf(files);
+    }
+
+    /**
+     * Whether {@code p} is drawn as not compiling: it is one of the {@code broken} files, or a folder with one in it,
+     * so a closed folder still shows what is wrong inside. It wins over git's ink: a file that does not compile needs
+     * the person more than one that is changed.
+     */
+    static boolean broken(Set<Path> broken, Path p) {
+        for (Path file : broken) {
+            if (file.startsWith(p)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The ink each state of a path is drawn in. Ignored is only ever an untracked path's: git says so. */

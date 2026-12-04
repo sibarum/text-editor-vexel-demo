@@ -235,7 +235,7 @@ and a reply out), and **recipes** (a part built once and handed to whoever takes
 | `Messages.java` | **every message the parts send each other**, grouped by who sends it to whom, each record beside its topic. A record crosses as itself, so it holds only immutable values; a list it holds is copied in its constructor. |
 | `Editor.java` | **the controller**: every decision (what a typed path names, whether a file is already open, when closing needs a question, what the status line says, what comes back next time) as a declared step on one immutable state, held by a ledger. Each message it hears runs one step; closing is a chain of them that waits on the person and the disk without anything waiting on a thread. It needs no lock, because only its steps change its state and they run one at a time. |
 | `Doc.java` | the shape of the session (which files, which in front, which unsaved, which folder) as one immutable value, part of the editor's state. |
-| `ReadFile.java`, `WriteFile.java`, `FindPath.java`, `CreateFile.java`, `ReadSession.java`, `WriteSession.java`, `ListFolder.java`, `MarkText.java`, `CheckText.java`, `NavigateText.java`, `BuildIndex.java`, `FindSymbols.java` | the jobs: every touch of the disk, on the offload lane. What can go wrong is part of the reply. |
+| `ReadFile.java`, `WriteFile.java`, `FindPath.java`, `CreateFile.java`, `ReadSession.java`, `WriteSession.java`, `ListFolder.java`, `MarkText.java`, `CheckText.java`, `CheckProject.java`, `NavigateText.java`, `BuildIndex.java`, `FindSymbols.java` | the jobs: every touch of the disk, on the offload lane. What can go wrong is part of the reply. |
 | `TextFile.java`, `Markdown.java` | the policy between bytes and text, and Markdown as spans: pure functions. |
 | `Pontif.java` | Pontif as a language the framework's highlighting colours: `pontif-tooling`'s token scan, each token given a TextMate-style scope, coloured by the same table as every grammar. |
 | `Core.java` | the list of this module's component and jobs, and the Pontif `Language` it provides to `HighlightStarter`. The processor compiling `-gui` sees only `-gui`'s sources, so this list, named among `TextEditorApp`'s starters, is how the wiring hears of them. A new component or job goes on it. |
@@ -306,6 +306,16 @@ where the Pontif Editor puts it
 line (`status.problem`). One check is in flight per document, and its answer sends the next, for the text as it is
 then, so a burst of typing costs two compiles, not one a keystroke (FN-12). The colours and the problems are two
 answers into the field's one list of spans, so each replaces only its own kind (`Buffer`).
+
+The files that are not open are checked too, as they are on disk: when a Pontif project's folder is shown, and each
+time a `.ptf` is saved, `CheckProject` compiles every `.ptf` in the project file by file, the same compile as
+`CheckText`'s. A file that does not compile is drawn in the `DANGER` ink in the navigator, and so is every folder above
+it, so a closed folder still shows where to look; it wins over git's ink. A change in what is wrong is said on the
+status line ("src/bad.ptf: ...", or "Every Pontif file compiles"). It is not `compileProjectDir`, which stops at the
+project's first error and refuses a library for having no entry module. An error the compiler places in a module a
+file requires belongs to that module's file, so a broken library is one red row, not one for every file that uses it.
+Then the project is loaded whole once, for what belongs to no file alone. One check is in flight; saves during it ask
+for one more.
 
 ### Pontif: Ctrl+Enter
 

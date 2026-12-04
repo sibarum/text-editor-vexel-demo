@@ -32,9 +32,9 @@ Its code is on `develop`, to copy from as each piece is rebuilt.
       Worse than no colour today: `Grammars.grammar` throws `TMException` outside `spans`' catch, so `MarkText`
       fails and the framework stops the whole application, at start-up when the session restores any TextMate
       document (seen 2026-11-04 with an `.svg` tab). Pontif is not affected: it never touches TM4E.
-- [ ] Pontif modules, after the project became the scope of checking and Ctrl+Enter and a menu at the name offers a
-      choice of exporters (2026-12-03), in this order: checking a project whole (`compileProjectDir`), for errors in
-      files not open; a module explorer, every module in the project and what it exports, as the Pontif Editor has;
+- [ ] Pontif modules, after the project became the scope of checking and Ctrl+Enter, a menu at the name offers a
+      choice of exporters (2026-12-03), and files not open are checked from disk and drawn red (2026-12-04), in this
+      order: a module explorer, every module in the project and what it exports, as the Pontif Editor has;
       then completion of a `requires` (`TextField.menuAt` is there for it).
 - [ ] Pontif, after milestone 1 (highlighting, Run, checking as you type and Ctrl+Enter, done 2026-11-05; see README):
       Ctrl+click; going back after a jump; errors past the first (the compiler stops there); `pontif.gui`'s modules,

@@ -36,6 +36,7 @@ import dev.vexelray.gui.widget.Select;
 import dev.vexelray.gui.widget.Tabs;
 import dev.vexelray.gui.widget.TextField;
 import dev.vexelray.gui.widget.TreeView;
+import dev.vexelray.gui.core.style.Role;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1223,5 +1224,47 @@ class ViewTest {
 
         menu.items().get(1).action().run();
         eventually("the one chosen required", () -> b.field.text().equals("requires my.ledger.{total}\ntotal(41)\n"));
+    }
+
+    /**
+     * A Pontif project shown: a file in it that does not compile, though not open, is drawn in the danger ink, and so
+     * is the folder it is in; fixed and saved, both go back to their own ink.
+     */
+    @Test
+    void aPontifFileThatDoesNotCompileIsRedInTheFilesUntilItIsFixed() throws Exception {
+        Path root = dir.resolve("p").toAbsolutePath().normalize();
+        Files.createDirectories(root.resolve("lib"));
+        Files.writeString(root.resolve("module.toml"), "name = \"p\"\n");
+        Path books = Files.writeString(root.resolve("lib/books.ptf"), BOOKS);
+        Path bad = Files.writeString(root.resolve("bad.ptf"), "module my.bad\n\nnowhere(1)\n");
+        List<TreeView.Inks> inked = new CopyOnWriteArrayList<>();
+        List<Messages.ProjectChecked> checked = new CopyOnWriteArrayList<>();
+        shell.bus().subscribe(TreeView.INKS, inked::add);
+        shell.bus().subscribe(Messages.PROJECT_CHECKED_TOPIC, checked::add);
+        shell.bus().publish(Messages.GO_TOPIC, new Go(root.toString()));
+        Navigator nav = wiring.ui().navigator();
+        eventually("the project shown and checked", () -> root.equals(nav.folder()) && !checked.isEmpty());
+        eventually("bad.ptf in the danger ink", () -> ink(inked, bad) == Role.DANGER);
+        assertEquals(Role.INK, ink(inked, root.resolve("lib")), "a folder with nothing wrong inside");
+        assertEquals("bad.ptf: ", View.projectSays(checked.getLast()).substring(0, "bad.ptf: ".length()));
+
+        Files.writeString(books, BOOKS.replace("n + 1", "n +"));
+        Buffer b = opened(bad);
+        b.field.replace("module my.bad\n\n1\n");
+        eventually("unsaved", b::dirty);
+        tell(Intent.Command.SAVE_FRONT);
+        eventually("checked again, after the save", () -> ink(inked, bad) == Role.INK);
+        eventually("the library's folder red now, closed as it is", () -> ink(inked, root.resolve("lib")) == Role.DANGER);
+    }
+
+    /** The ink the files tree was last told for {@code path}, or null for none. */
+    private static Role ink(List<TreeView.Inks> inked, Path path) {
+        Role ink = null;
+        for (TreeView.Inks i : inked) {
+            if (i.inks().containsKey(path)) {
+                ink = i.inks().get(path);
+            }
+        }
+        return ink;
     }
 }

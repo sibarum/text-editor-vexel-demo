@@ -18,7 +18,7 @@ import dev.vexelray.framework.highlight.Language;
         jobs = {ReadFile.class, WriteFile.class, FindPath.class, CreateFile.class, ReadSession.class, ListFolder.class,
                 MarkText.class, FormatText.class, WriteSession.class, SurveyFolder.class, MakeScratch.class,
                 DropScratch.class, FindScratches.class, MoveScratch.class, MakeScratchFolder.class, FindRuns.class,
-                TypeRun.class, CheckText.class, NavigateText.class, BuildIndex.class, FindSymbols.class, ReadGitStatus.class,
+                TypeRun.class, CheckText.class, CheckProject.class, NavigateText.class, BuildIndex.class, FindSymbols.class, ReadGitStatus.class,
                 FindProject.class, FindTools.class, KeepTools.class},
         sources = ScanRepos.class,
         destinations = Runner.class)
