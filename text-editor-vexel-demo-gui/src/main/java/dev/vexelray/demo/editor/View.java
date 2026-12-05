@@ -1504,7 +1504,18 @@ final class View {
 
     /** Ctrl+B: the navigator, or the whole window for the files; the keyboard goes where the eye is. */
     void toggleNavigator() {
-        boolean show = !ui.navigatorShown();
+        navigator(!ui.navigatorShown());
+    }
+
+    /**
+     * The navigator {@code shown} or not, and the keyboard where the eye is. The View menu's ticked line says to set
+     * it, not to flip it, so choosing it sets what it said when it was drawn; set the way it already is, nothing
+     * changes.
+     */
+    void navigator(boolean show) {
+        if (show == ui.navigatorShown()) {
+            return;
+        }
         showNavigator(show);
         if (show && nav.folder() == null) {
             open(true);   // no folder to list: what there is to do here is pick one

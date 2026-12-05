@@ -726,6 +726,22 @@ class ViewTest {
         assertFalse(view.wrapping(), "Alt+Z still flips it");
     }
 
+    /** The View menu's navigator line sets it rather than flipping it, so choosing it twice flips nothing. */
+    @Test
+    void settingTheNavigatorTheWayItAlreadyIsChangesNothing() throws Exception {
+        Ui ui = wiring.ui();
+        tell(Intent.Command.NAVIGATOR_OFF);
+        tell(Intent.Command.NAVIGATOR_OFF);
+        tell(Intent.Command.TOGGLE_WRAP);   // heard after both offs, in order
+        eventually("the offs to be heard", () -> !wiring.view().wrapping());
+        assertFalse(ui.navigatorShown(), "off, and the second off left it off");
+        tell(Intent.Command.NAVIGATOR_ON);
+        tell(Intent.Command.NAVIGATOR_ON);
+        tell(Intent.Command.TOGGLE_WRAP);
+        eventually("the ons to be heard", () -> wiring.view().wrapping());
+        assertTrue(ui.navigatorShown(), "on, and the second on left it on");
+    }
+
     /**
      * Tell the view {@code commands}, and wait until it has heard them all: intents arrive in the order sent, so once
      * the navigator toggle sent after them has shown, they have been heard.

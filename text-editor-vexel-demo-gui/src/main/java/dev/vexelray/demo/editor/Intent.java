@@ -70,6 +70,18 @@ record Intent(Command command) {
                 view.toggleNavigator();
             }
         },
+        NAVIGATOR_ON {
+            @Override
+            void on(View view) {
+                view.navigator(true);
+            }
+        },
+        NAVIGATOR_OFF {
+            @Override
+            void on(View view) {
+                view.navigator(false);
+            }
+        },
         TOGGLE_OPEN {
             @Override
             void on(View view) {
