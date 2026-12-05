@@ -49,6 +49,11 @@ Its code is on `develop`, to copy from as each piece is rebuilt.
 
 ## Later
 
+- [ ] A view of a project's message flow, like the Inspector's graph but read from the source: which parts send and
+      hear each message, for the project open in the IDE, without running it. Messages are one file per feature
+      (the template's split, 2026-12-04), so following a flow means crossing files, and the author's ruling is that
+      tooling does that, not a single file of every message. The processor's declared bus graph
+      (`ottermate bus graph`, the Inspector's `bus-graph.md`) is the likely source.
 - [ ] Automation coverage: `--automation=0` (or `-Dautomation=0`) opens a driving socket on a free port and prints it, and the landmarks in `Landmarks.java` are
       already the names a script would use. One scripted run through the main path is worth more than several
       unit tests of the view.
