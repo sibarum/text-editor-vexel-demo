@@ -283,7 +283,7 @@ final class View {
         this.intents = intents;
         commands(keys);
         ui.newMenu(false, false, intents);   // off until a folder is shown, and what it offers comes with its listing
-        ui.viewMenu(wrap, intents, welcomeAsked);
+        ui.viewMenu(wrap, ui.navigatorShown(), intents, welcomeAsked);
         ui.runMenu(List.of(), runThis, windows);   // Run… at once; what the folder offers comes with its answer
         gui.claim(nav.renameNode(), Shortcut.of(Key.ESCAPE), ClaimScope.FOCUSED, intents,
                 new Intent(Command.LEAVE_RENAME));
@@ -370,7 +370,7 @@ final class View {
         }
         pathAsked = false;
         nav.show(m.path());
-        ui.showNavigator(true);
+        showNavigator(true);
         if (goingBack != null && goingBack.root().equals(m.path())) {
             open(goingBack.open());
             goingBack = null;
@@ -420,13 +420,13 @@ final class View {
     @Subscribe
     public void revealRow(RevealRow m) {
         nav.reveal(m.file());
-        ui.showNavigator(true);
+        showNavigator(true);
     }
 
     /** A window on files alone: the navigator out of the way until a folder is shown or Ctrl+B asks for it. */
     @Subscribe
     public void plain(Plain m) {
-        ui.showNavigator(false);
+        showNavigator(false);
     }
 
     /** The folders shown before, for Open's Recent. */
@@ -878,7 +878,7 @@ final class View {
             return;
         }
         open(false);
-        ui.showNavigator(true);
+        showNavigator(true);
         nav.symbols(true);
         picture();
         askSymbols(nav.symbolText());
@@ -1167,7 +1167,7 @@ final class View {
         } else if (m.button().equals(nav.indexButtonAddress())) {
             indexHere();
         } else if (m.button().equals(nav.editAddress())) {
-            ui.showNavigator(true);
+            showNavigator(true);
             nav.beginEdit();
         }
     }
@@ -1472,7 +1472,7 @@ final class View {
     void toggleScratches() {
         boolean show = !nav.scratching() || !ui.navigatorShown();
         if (show) {
-            ui.showNavigator(true);
+            showNavigator(true);
             nav.scratches(true);
         } else {
             nav.scratches(false);
@@ -1490,10 +1490,22 @@ final class View {
         ws.cycle(delta);
     }
 
+    /**
+     * Show or hide the navigator, and when that changes, the View menu again, so its Navigator line is ticked while
+     * it is shown. Every way the navigator comes and goes passes here, so the tick never says otherwise.
+     */
+    private void showNavigator(boolean show) {
+        if (show == ui.navigatorShown()) {
+            return;
+        }
+        ui.showNavigator(show);
+        ui.viewMenu(wrap, show, intents, welcomeAsked);
+    }
+
     /** Ctrl+B: the navigator, or the whole window for the files; the keyboard goes where the eye is. */
     void toggleNavigator() {
         boolean show = !ui.navigatorShown();
-        ui.showNavigator(show);
+        showNavigator(show);
         if (show && nav.folder() == null) {
             open(true);   // no folder to list: what there is to do here is pick one
         } else if (show) {
@@ -1533,7 +1545,7 @@ final class View {
             if (!nav.opened()) {
                 entering();
             }
-            ui.showNavigator(true);
+            showNavigator(true);
             nav.open(true);
             claimEscape();
         } else if (nav.opened()) {
@@ -1549,7 +1561,7 @@ final class View {
         recentCursor = null;
         treeHover = null;
         scratchesWanted.send(new ScratchesWanted());
-        ui.showNavigator(true);
+        showNavigator(true);
     }
 
     /**
@@ -1595,12 +1607,12 @@ final class View {
 
     /** The path bar and the tree are the navigator's, so asking for either brings it back if it was hidden. */
     void focusPath() {
-        ui.showNavigator(true);
+        showNavigator(true);
         nav.focusPath();
     }
 
     void focusTree() {
-        ui.showNavigator(true);
+        showNavigator(true);
         nav.focusTree();
     }
 
@@ -1616,7 +1628,7 @@ final class View {
         }
         open(false);
         nav.scratches(false);
-        ui.showNavigator(true);
+        showNavigator(true);
         picture();
         if (what == Made.PROJECT) {
             nav.startNew(in, Made.PROJECT, "new-project", null);
@@ -1659,7 +1671,7 @@ final class View {
         for (Buffer b : ws.all()) {
             b.wordWrap(wrap);
         }
-        ui.viewMenu(wrap, intents, welcomeAsked);
+        ui.viewMenu(wrap, ui.navigatorShown(), intents, welcomeAsked);
         ui.status(wrap ? "Word wrap on" : "Word wrap off", false);
     }
 

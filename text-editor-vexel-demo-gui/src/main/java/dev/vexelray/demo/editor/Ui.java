@@ -194,19 +194,21 @@ final class Ui {
 
     /**
      * The View menu, declared again when what it says changes: word wrap first, a line ticked while documents wrap,
-     * then the navigator, Symbols and the formatted view, then zoom, then Welcome…, which brings Welcome back over the
-     * window. Each line but Welcome names its command, so it shows the chord as the
+     * then the navigator, a line ticked while it is shown, Symbols and the formatted view, then zoom, then Welcome…,
+     * which brings Welcome back over the window. Each line but Welcome names its command, so it shows the chord as the
      * person has it bound. Word wrap's line sets the setting to the other way from its tick rather than flipping it,
-     * so it does what it said when it was drawn; the rest send the same {@link Intent} as their chord.
+     * so it does what it said when it was drawn; the rest send the same {@link Intent} as their chord. The navigator's
+     * flips, since showing it does more than show it (a folder to pick, the keyboard to move), and the menu is
+     * declared again whenever it comes or goes.
      */
-    void viewMenu(boolean wrapping, Sender<Intent> intents, Sender<WelcomeAsked> welcome) {
+    void viewMenu(boolean wrapping, boolean navigator, Sender<Intent> intents, Sender<WelcomeAsked> welcome) {
         titleBar.menu(VIEW, "View", Menu.builder()
                 .item("Word wrap", intents,
                         new Intent(wrapping ? Intent.Command.WRAP_OFF : Intent.Command.WRAP_ON))
                 .toggle(wrapping).command(CommandIds.WRAP)
                 .separator()
-                .item("Show or hide the navigator", intents, new Intent(Intent.Command.TOGGLE_NAVIGATOR))
-                .command(CommandIds.NAVIGATOR)
+                .item("Navigator", intents, new Intent(Intent.Command.TOGGLE_NAVIGATOR))
+                .toggle(navigator).command(CommandIds.NAVIGATOR)
                 .item("Go to symbol…", intents, new Intent(Intent.Command.TOGGLE_SYMBOLS))
                 .command(CommandIds.SYMBOLS)
                 .item("Formatted or source", intents, new Intent(Intent.Command.TOGGLE_FORMATTED))
