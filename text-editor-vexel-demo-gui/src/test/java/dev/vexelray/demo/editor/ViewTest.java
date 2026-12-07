@@ -16,7 +16,7 @@ import dev.vexelray.demo.editor.core.Messages.Picture;
 import dev.vexelray.demo.editor.core.Messages.ScratchesFound;
 import dev.vexelray.demo.editor.core.Messages.Status;
 import dev.vexelray.demo.editor.core.SurveyFolder;
-import dev.vexelray.framework.core.Answer;
+import dev.vexelray.runtime.core.Answer;
 import dev.vexelray.framework.core.CloseAnswer;
 import dev.vexelray.framework.core.CloseRequested;
 import dev.vexelray.framework.core.PickFile;
