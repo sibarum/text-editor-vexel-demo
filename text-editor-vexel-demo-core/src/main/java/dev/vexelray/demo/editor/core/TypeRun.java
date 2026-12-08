@@ -3,8 +3,8 @@ package dev.vexelray.demo.editor.core;
 import dev.vexelray.demo.editor.core.Messages.Offer;
 import dev.vexelray.demo.editor.core.Messages.RunChecked;
 import dev.vexelray.demo.editor.core.Messages.RunTyped;
-import dev.vexelray.framework.api.Job;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.api.Job;
+import dev.vexelray.runtime.home.Settings;
 
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;

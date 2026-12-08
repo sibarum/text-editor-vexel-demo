@@ -1,7 +1,7 @@
 package dev.vexelray.demo.editor.core;
 
 import dev.vexelray.demo.editor.core.Messages.Dropping;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 
 /**
  * A scratch made and closed with nothing written to it goes again: a deletion, so a job. Run only for its effect, so it

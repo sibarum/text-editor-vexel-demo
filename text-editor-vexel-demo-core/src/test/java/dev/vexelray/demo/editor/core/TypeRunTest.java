@@ -2,7 +2,7 @@ package dev.vexelray.demo.editor.core;
 
 import dev.vexelray.demo.editor.core.Messages.RunChecked;
 import dev.vexelray.demo.editor.core.Messages.RunTyped;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.home.Settings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

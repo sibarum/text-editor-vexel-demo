@@ -3,7 +3,7 @@ package dev.vexelray.demo.editor.core;
 import dev.vexelray.demo.editor.core.Messages.FileProblem;
 import dev.vexelray.demo.editor.core.Messages.ProjectCheckWanted;
 import dev.vexelray.demo.editor.core.Messages.ProjectChecked;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 import sibarum.pontif.core.Origin;
 import sibarum.pontif.ir.CompileException;
 import sibarum.pontif.parser.ParseException;

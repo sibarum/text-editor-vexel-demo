@@ -8,8 +8,8 @@ import dev.vexelray.demo.editor.core.Messages.StartRun;
 import dev.vexelray.demo.editor.core.Messages.Output;
 import dev.vexelray.demo.editor.core.Messages.StopRun;
 import dev.vexelray.demo.editor.core.Messages.Typed;
-import dev.vexelray.framework.api.Destination;
-import dev.vexelray.framework.api.Source;
+import dev.vexelray.runtime.api.Destination;
+import dev.vexelray.runtime.api.Source;
 import sibarum.atchung.Sender;
 
 /**

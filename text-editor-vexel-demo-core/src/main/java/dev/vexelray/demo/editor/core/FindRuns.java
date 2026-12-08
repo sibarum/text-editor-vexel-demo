@@ -3,8 +3,8 @@ package dev.vexelray.demo.editor.core;
 import dev.vexelray.demo.editor.core.Messages.RunsOffered;
 import dev.vexelray.demo.editor.core.Messages.RunsWanted;
 import dev.vexelray.demo.editor.core.Messages.Tool;
-import dev.vexelray.framework.api.Job;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.api.Job;
+import dev.vexelray.runtime.home.Settings;
 
 import java.nio.file.Path;
 import java.util.Optional;

@@ -2,7 +2,7 @@ package dev.vexelray.demo.editor.core;
 
 import dev.vexelray.demo.editor.core.Messages.IndexWanted;
 import dev.vexelray.demo.editor.core.Messages.Indexed;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 import sibarum.concordance.index.ProjectIndex;
 import sibarum.concordance.project.Classpath;
 import sibarum.concordance.project.Dependency;

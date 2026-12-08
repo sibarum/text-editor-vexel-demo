@@ -2,9 +2,9 @@ package dev.vexelray.demo.editor.core;
 
 import dev.vexelray.demo.editor.core.Messages.Recall;
 import dev.vexelray.demo.editor.core.Messages.Recalled;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 import dev.vexelray.runtime.core.Launch;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.home.Settings;
 
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;

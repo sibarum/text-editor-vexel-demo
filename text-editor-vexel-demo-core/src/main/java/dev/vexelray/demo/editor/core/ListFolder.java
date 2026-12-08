@@ -3,7 +3,7 @@ package dev.vexelray.demo.editor.core;
 import dev.vexelray.demo.editor.core.Messages.Item;
 import dev.vexelray.demo.editor.core.Messages.Listed;
 import dev.vexelray.demo.editor.core.Messages.Listing;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 
 import java.io.IOException;
 import java.nio.file.Files;

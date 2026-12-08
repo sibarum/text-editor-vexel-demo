@@ -4,7 +4,7 @@ import dev.sibarum.suite.git.Git;
 import dev.sibarum.suite.git.Status;
 import dev.vexelray.demo.editor.core.Messages.GitStatusRead;
 import dev.vexelray.demo.editor.core.Messages.GitStatusWanted;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 
 import java.util.Optional;
 

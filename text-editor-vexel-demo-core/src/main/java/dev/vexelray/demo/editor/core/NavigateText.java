@@ -3,7 +3,7 @@ package dev.vexelray.demo.editor.core;
 import dev.vexelray.demo.editor.core.Messages.Navigate;
 import dev.vexelray.demo.editor.core.Messages.Navigated;
 import dev.vexelray.demo.editor.core.Messages.Navigated.Kind;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 import sibarum.pontif.tooling.DefinitionNavigator;
 import sibarum.pontif.tooling.PontifTokens;
 import sibarum.probe.Log;

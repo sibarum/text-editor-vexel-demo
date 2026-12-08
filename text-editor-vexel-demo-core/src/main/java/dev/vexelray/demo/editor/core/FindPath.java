@@ -3,7 +3,7 @@ package dev.vexelray.demo.editor.core;
 import dev.vexelray.demo.editor.core.Messages.Find;
 import dev.vexelray.demo.editor.core.Messages.Found;
 import dev.vexelray.demo.editor.core.Messages.Kind;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

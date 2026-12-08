@@ -2,14 +2,14 @@ package dev.vexelray.demo.editor;
 
 import dev.vexelray.demo.editor.core.IndexStore;
 import dev.vexelray.demo.editor.core.Scratches;
-import dev.vexelray.framework.api.Configuration;
-import dev.vexelray.framework.api.Provides;
+import dev.vexelray.runtime.api.Configuration;
+import dev.vexelray.runtime.api.Provides;
 import dev.vexelray.framework.highlight.Colours;
 import dev.vexelray.framework.highlight.Highlighting;
 import dev.vexelray.framework.shell.Appearance;
 import dev.vexelray.framework.shell.Windows;
 import dev.vexelray.gui.core.Gui;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.home.Settings;
 import dev.vexelray.gui.core.layout.Length;
 import dev.vexelray.gui.widget.TitleBar;
 import dev.vexelray.text.FontSet;

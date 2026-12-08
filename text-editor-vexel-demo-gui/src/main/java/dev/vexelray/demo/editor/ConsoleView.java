@@ -8,7 +8,7 @@ import dev.vexelray.demo.editor.core.Messages.Output;
 import dev.vexelray.demo.editor.core.Messages.RunThis;
 import dev.vexelray.demo.editor.core.Messages.StopRun;
 import dev.vexelray.demo.editor.core.Messages.Typed;
-import dev.vexelray.framework.api.Subscribe;
+import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.WindowCommand;
 import dev.vexelray.gui.widget.Tabs;
 import sibarum.atchung.Sender;
@@ -21,7 +21,7 @@ import sibarum.atchung.Sender;
  * what the tab's terminal sends ({@link TerminalScreen.Sent}, a key or its answer to the program's question) and the
  * size it is laid out at ({@link TerminalScreen.Fitted}) go to the run, by the run's id, which the tab is named by.
  */
-@dev.vexelray.framework.api.View
+@dev.vexelray.runtime.api.View
 public final class ConsoleView {
 
     private final Console console;

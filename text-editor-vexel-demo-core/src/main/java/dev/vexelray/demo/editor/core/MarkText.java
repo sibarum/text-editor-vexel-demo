@@ -2,7 +2,7 @@ package dev.vexelray.demo.editor.core;
 
 import dev.vexelray.demo.editor.core.Messages.Mark;
 import dev.vexelray.demo.editor.core.Messages.Marked;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 import dev.vexelray.framework.highlight.Highlighting;
 
 /**

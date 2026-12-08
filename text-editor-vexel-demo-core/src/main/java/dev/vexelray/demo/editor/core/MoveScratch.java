@@ -2,7 +2,7 @@ package dev.vexelray.demo.editor.core;
 
 import dev.vexelray.demo.editor.core.Messages.Relocate;
 import dev.vexelray.demo.editor.core.Messages.Relocated;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 import sibarum.probe.Log;
 
 import java.io.IOException;

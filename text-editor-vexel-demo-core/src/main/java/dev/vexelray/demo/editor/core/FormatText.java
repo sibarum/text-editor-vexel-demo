@@ -2,7 +2,7 @@ package dev.vexelray.demo.editor.core;
 
 import dev.vexelray.demo.editor.core.Messages.Format;
 import dev.vexelray.demo.editor.core.Messages.Formatted;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 
 /**
  * A Markdown document read as blocks for its formatted view, on the offload lane: {@link Markdown#blocks} over the

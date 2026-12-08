@@ -3,7 +3,7 @@ package dev.vexelray.demo.editor;
 import dev.vexelray.demo.editor.core.Messages.App;
 import dev.vexelray.demo.editor.core.Messages.HandTo;
 import dev.vexelray.demo.editor.core.Messages.HandedTo;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 import dev.vexelray.framework.shell.Apps;
 import dev.vexelray.os.NativePlatform;
 

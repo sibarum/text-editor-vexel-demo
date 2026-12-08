@@ -67,7 +67,7 @@ import dev.vexelray.demo.editor.core.Messages.SymbolsWanted;
 import dev.vexelray.demo.editor.core.Messages.WelcomeAsked;
 import dev.vexelray.demo.editor.core.FindSymbols;
 import dev.vexelray.demo.editor.core.NavigateText;
-import dev.vexelray.framework.api.Subscribe;
+import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.WindowCommand;
 import dev.vexelray.gui.core.Gui;
 import dev.vexelray.gui.core.Node;
@@ -134,7 +134,7 @@ import java.util.Set;
  * <p>Reading a folder for the tree and colouring a document are the jobs' ({@code ListFolder},
  * {@code MarkText}): the view asks and acts on the answer, because its time is the frame's.
  */
-@dev.vexelray.framework.api.View
+@dev.vexelray.runtime.api.View
 final class View {
 
     private final Gui gui;

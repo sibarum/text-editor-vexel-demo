@@ -2,7 +2,7 @@ package dev.vexelray.demo.editor.core;
 
 import dev.vexelray.demo.editor.core.Messages.ProjectFound;
 import dev.vexelray.demo.editor.core.Messages.ProjectWanted;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 
 import java.nio.file.Path;
 import java.util.Optional;

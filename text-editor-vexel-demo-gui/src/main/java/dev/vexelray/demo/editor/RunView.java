@@ -4,7 +4,7 @@ import dev.vexelray.demo.editor.core.Messages.RunChecked;
 import dev.vexelray.demo.editor.core.Messages.RunThis;
 import dev.vexelray.demo.editor.core.Messages.RunTyped;
 import dev.vexelray.demo.editor.core.Messages.ShowFolder;
-import dev.vexelray.framework.api.Subscribe;
+import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.WindowCommand;
 import dev.vexelray.framework.core.WindowOpened;
 import dev.vexelray.gui.core.input.ClaimScope;
@@ -18,7 +18,7 @@ import sibarum.tactroller.api.Key;
  * Run…'s view: Run (the button, or Enter in the command or the folder) sends what was typed to be checked; a good
  * answer is run, as a line of the Run menu is, and the window goes; a problem stays in the window. Escape closes it.
  */
-@dev.vexelray.framework.api.View
+@dev.vexelray.runtime.api.View
 public final class RunView {
 
     private final RunDialog dialog;

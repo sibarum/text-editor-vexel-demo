@@ -4,7 +4,7 @@ import dev.vexelray.demo.editor.core.Messages.ReposFound;
 import dev.vexelray.demo.editor.core.Messages.Scan;
 import dev.vexelray.demo.editor.core.Messages.Scanned;
 import dev.vexelray.demo.editor.core.Messages.StopScan;
-import dev.vexelray.framework.api.Source;
+import dev.vexelray.runtime.api.Source;
 import sibarum.atchung.Sender;
 
 /**

@@ -3,7 +3,7 @@ package dev.vexelray.demo.editor.core;
 import dev.vexelray.demo.editor.core.Messages.Check;
 import dev.vexelray.demo.editor.core.Messages.Checked;
 import dev.vexelray.demo.editor.core.Messages.Problem;
-import dev.vexelray.framework.api.Job;
+import dev.vexelray.runtime.api.Job;
 import sibarum.pontif.runtime.PontifCompiler;
 import sibarum.pontif.tooling.PontifProblems;
 import sibarum.probe.Log;

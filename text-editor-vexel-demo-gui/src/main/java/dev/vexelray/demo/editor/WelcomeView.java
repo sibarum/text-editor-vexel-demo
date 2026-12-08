@@ -7,7 +7,7 @@ import dev.vexelray.demo.editor.core.Messages.ToolsChosen;
 import dev.vexelray.demo.editor.core.Messages.ToolsFound;
 import dev.vexelray.demo.editor.core.Messages.ToolsKept;
 import dev.vexelray.demo.editor.core.Messages.ToolsWanted;
-import dev.vexelray.framework.api.Subscribe;
+import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.WindowCommand;
 import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.ListView;
@@ -25,7 +25,7 @@ import java.nio.file.Path;
  * {@code FindTools} what there is when Welcome comes up and when Look again is pressed, and a choice goes to
  * {@code KeepTools} as it is made.
  */
-@dev.vexelray.framework.api.View
+@dev.vexelray.runtime.api.View
 public final class WelcomeView {
 
     private final Welcome welcome;

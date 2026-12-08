@@ -3,8 +3,8 @@ package dev.vexelray.demo.editor.core;
 import dev.vexelray.demo.editor.core.Messages.Tool;
 import dev.vexelray.demo.editor.core.Messages.ToolsChosen;
 import dev.vexelray.demo.editor.core.Messages.ToolsKept;
-import dev.vexelray.framework.api.Job;
-import dev.vexelray.gui.core.app.Settings;
+import dev.vexelray.runtime.api.Job;
+import dev.vexelray.runtime.home.Settings;
 
 /**
  * The Java runtime and Maven chosen in Welcome, kept in the settings under {@link FindTools#JAVA} and
