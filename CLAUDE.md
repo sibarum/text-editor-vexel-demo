@@ -19,6 +19,9 @@ changing anything, and `Messages.java` before adding a part.
   can go wrong is a field of the reply, never a throw. A view's own request to a job is a flow in `-gui`'s `Requests.java`:
   the request, worked by the job, told to the view. The view keeps no mailbox for the answer, and nothing else hears it.
   A new one is a flow there, with a retrigger policy that matches what the view waits for (its javadoc says which).
+  The editor's own round trips are flows in `EditorTrips.java`, its close-tabs and run chains in `Closings.java`: each
+  ends in an `Editor` step run on its ledger (`Flow.step`), and EditorTest builds them again on its
+  own tick, a change to one made in the other (runtime flows plan §7.10 says how).
 - **`Recipes.java`** is what `-gui` builds: one `@Provides` method per part. `TextEditorAppWiring` is generated from
   it, the components and the jobs by an annotation processor while `-gui` compiles. Nobody writes it, so never create
   or edit a file of that name. After a build it is in `text-editor-vexel-demo-gui/target/generated-sources/annotations/`, and it
