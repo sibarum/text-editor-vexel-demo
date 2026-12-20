@@ -106,16 +106,20 @@ import java.util.Set;
  * jobs reply. The sender publishes a plain message and does not know which step runs; the list in the constructor is
  * the whole of what the editor hears, the way a component's {@code @Subscribe} methods are.
  *
- * <h2>Closing is a chain</h2>
+ * <h2>Closing is a flow</h2>
  *
- * <p>Closing tabs and quitting ask the same question and wait on the same saves, so they are one {@link Chain} with two
- * ways in ({@link #closing}): its first step decides whether anything is unsaved, the next asks, the person's answer
- * picks a branch (save, discard, cancel), and the last closes the tabs or answers the close gate. Read top to bottom,
- * it is the whole of what a close does, with every step it takes named; each run has one id, which is the question's
- * number and what a trace groups its steps by. A step that waits (on the person, on the disk) holds the run and keeps
- * the {@link Chain.Resume} in the state; the answer resumes it. Nothing waits on a thread, and nothing waits forever:
- * the question is held for the person ({@code holdForPerson}), whose dialog always answers, and the saves are held
- * within the tick's default bound, after which the run goes on with a {@code TimedOut} that {@link #late} takes.
+ * <p>Closing tabs and quitting ask the same question and wait on the same saves, so they are one line of steps with two
+ * ways in. {@code -gui}'s {@code Closings} writes closing tabs as a flow (runtime flows plan F6), whose steps are this
+ * editor's and run on its ledger, one at a time with the rest; quitting is a {@link Chain} of the same steps that the
+ * constructor builds, since the framework asks a part, by its name, before a window closes, and a flow is no part. The
+ * first step decides whether anything is unsaved, the next asks, the person's answer picks a branch (save, discard,
+ * cancel), and the last closes the tabs or answers the close gate. Read top to bottom, it is the whole of what a close
+ * does, with every step it takes named. Running is a flow of {@code Closings} too, which saves first and asks nothing.
+ * Each run has one id, which is the question's number and what a trace groups its steps by. A step that waits (on the
+ * person, on the disk) holds the run and keeps the {@link Chain.Resume} in the state; the answer resumes it. Nothing
+ * waits on a thread, and nothing waits forever: the question is held for the person ({@code holdForPerson}), whose
+ * dialog always answers, and the saves are held within the tick's default bound, after which the run goes on with a
+ * {@code TimedOut} that {@link #late} takes.
  *
  * <h2>Effects are jobs</h2>
  *
@@ -137,9 +141,8 @@ import java.util.Set;
 @Component
 @Hears({WindowOpened.class, Recalled.class, Go.class, Add.class, Open.class, FileRead.class, Found.class,
         Created.class, ScratchMade.class, Relocated.class, Fronted.class, Edited.class, Save.class, Written.class,
-        Answer.class, Close.class, CloseRequested.class, RunThis.class, RevealAsked.class, ProjectFound.class,
-        OpenProject.class, WindowClosed.class, ReposFound.class, Scanned.class, WelcomeAsked.class, NewFileAsked.class,
-        Picked.class})
+        Answer.class, CloseRequested.class, RevealAsked.class, ProjectFound.class, OpenProject.class, WindowClosed.class,
+        ReposFound.class, Scanned.class, WelcomeAsked.class, NewFileAsked.class, Picked.class})
 @Publishes({ShowFolder.class, PathRefused.class, AddTab.class, FrontTab.class, CloseTabs.class, Retitle.class, Moved.class,
         Caption.class, Status.class, Ask.class, Flush.class, SaveFailed.class, CloseAnswer.class,
         Read.class, Write.class, Find.class, Create.class, Recall.class, Remember.class, Plain.class, Recent.class,
@@ -181,13 +184,19 @@ public final class Editor {
      * @param savingAs  the text of each untitled tab whose save waits on the Save dialog, by its id
      */
     @Withers
-    record State(Doc doc, long ids, Set<Path> reading, Map<Long, Closing> closings, List<Restore> restoring,
-                 Optional<Path> front, Optional<Path> started, boolean armed, boolean keeps,
-                 Optional<Remember> last, Set<Path> fresh, Optional<Welcoming> welcoming, Optional<Path> home,
-                 Set<Path> untitled, Map<Long, String> savingAs)
+    public record State(Doc doc, long ids, Set<Path> reading, Map<Long, Closing> closings, List<Restore> restoring,
+                        Optional<Path> front, Optional<Path> started, boolean armed, boolean keeps,
+                        Optional<Remember> last, Set<Path> fresh, Optional<Welcoming> welcoming, Optional<Path> home,
+                        Set<Path> untitled, Map<Long, String> savingAs)
             implements EditorStateWithers {
 
-        State {
+        /**
+         * What the editor knows before anything happens: the generated wiring starts the editor's ledger with it, the
+         * builder it hands the editor (runtime flows plan F6).
+         */
+        public static final State INITIAL = initial();
+
+        public State {
             reading = Set.copyOf(reading);
             closings = Map.copyOf(closings);
             restoring = List.copyOf(restoring);
@@ -331,29 +340,29 @@ public final class Editor {
     // ------------------------------------------------------------------ what a closing run goes on with
 
     /** Something is unsaved: ask. */
-    record Unsaved() {
+    public record Unsaved() {
     }
 
     /** Save, then close. */
-    record Confirmed() {
+    public record Confirmed() {
     }
 
     /** Close without saving. */
-    record Declined() {
+    public record Declined() {
     }
 
     /** Everything is saved or let go: close. */
-    record Ready() {
+    public record Ready() {
     }
 
     /** What ends a closing without closing: the person cancelled, or a save did not land. */
-    interface Stop {
+    public interface Stop {
     }
 
-    record Cancelled() implements Stop {
+    public record Cancelled() implements Stop {
     }
 
-    record Failed() implements Stop {
+    public record Failed() implements Stop {
     }
 
     /**
@@ -386,9 +395,12 @@ public final class Editor {
 
     private final Ledger<State> ledger;
 
-    public Editor(Inbox inbox) {
-        Ledger.Builder<State> b = Ledger.of(State.initial());
-
+    /**
+     * The editor, on its {@code inbox}, building its ledger from {@code b}: the builder the generated wiring makes from
+     * {@link State#INITIAL}, the steps of the closing and running flows ({@code -gui}'s {@code Closings}) already
+     * declared on it (runtime flows plan F6). The editor declares its own, and builds it.
+     */
+    public Editor(Inbox inbox, Ledger.Builder<State> b) {
         Step<State, WindowOpened> begin = b.step("begin", Editor::begin);
         Step<State, Recalled> recalled = b.step("recalled", Editor::recalled);
         Step<State, Go> go = b.step("go", Editor::go);
@@ -414,7 +426,9 @@ public final class Editor {
         Step<State, NewFileAsked> newFileAsked = b.step("newFileAsked", Editor::newFileAsked);
         Step<State, Picked> picked = b.step("picked", Editor::picked);
 
-        Step<State, Close> closeAsked = b.step("closeAsked", Editor::closeAsked);
+        // Quitting stays a chain of the editor's: the framework asks a part that hears CloseRequested, by its name,
+        // before a window closes, and a flow is no such part (runtime flows plan F6). Closing tabs is a flow, and its
+        // steps after the first are these, declared on the builder for it.
         Step<State, CloseRequested> quitAsked = b.step("quitAsked", Editor::quitAsked);
         Step<State, Unsaved> ask = b.step("ask", Editor::ask);
         Step<State, Confirmed> saveThem = b.step("saveThem", Editor::saveThem);
@@ -422,11 +436,6 @@ public final class Editor {
         Step<State, Ready> finish = b.step("finish", Editor::finish);
         Step<State, Stop> stop = b.step("stop", Editor::stop);
         Step<State, TimedOut> late = b.step("late", Editor::late);
-
-        Step<State, RunThis> runAsked = b.step("runAsked", Editor::runAsked);
-        Step<State, Ready> launch = b.step("launch", Editor::launch);
-        Step<State, Failed> notRun = b.step("notRun", Editor::notRun);
-        Step<State, TimedOut> runLate = b.step("runLate", Editor::runLate);
 
         b.on(WindowOpened.TOPIC, begin)
                 .on(Messages.RECALLED_TOPIC, recalled)
@@ -454,28 +463,8 @@ public final class Editor {
                 .on(Picked.TOPIC, picked);
         ledger = b.build(inbox, "editor", CAPACITY);
 
-        closing(Chain.start("close tabs", ledger, closeAsked).on(Messages.CLOSE_TOPIC), ask, saveThem, discard, finish,
-                stop, late);
-        closing(Chain.start("quit", ledger, quitAsked).on(CloseRequested.TOPIC), ask, saveThem, discard, finish, stop,
-                late);
-
-        // Running: save what is unsaved, then launch. No question: what runs is what is on disk, so a run saves first.
-        Chain.start("run", ledger, runAsked).on(Messages.RUN_THIS_TOPIC)
-                .then(Ready.class, ledger, launch)
-                .or(Failed.class, ledger, notRun)
-                .or(TimedOut.class, ledger, runLate)
-                .build();
-    }
-
-    /**
-     * The rest of a close, after its first step: ask; then save, discard or stop on the answer; then close, or stop if
-     * a save did not land. The same for closing tabs and for quitting, which differ only in how they start and in
-     * what {@link #finish} does at the end.
-     */
-    private <A> void closing(Chain.Builder<State, A> start, Step<State, Unsaved> ask, Step<State, Confirmed> saveThem,
-                             Step<State, Declined> discard, Step<State, Ready> finish, Step<State, Stop> stop,
-                             Step<State, TimedOut> late) {
-        start.then(Unsaved.class, ledger, ask)
+        Chain.start("quit", ledger, quitAsked).on(CloseRequested.TOPIC)
+                .then(Unsaved.class, ledger, ask)
                 .then(Confirmed.class, ledger, saveThem)
                 .or(Declined.class, ledger, discard)
                 .or(Cancelled.class, ledger, stop)
@@ -1130,7 +1119,7 @@ public final class Editor {
     // ------------------------------------------------------------------ closing and quitting: the chain's steps
 
     /** Close these tabs: at once if none is unsaved, else ask. */
-    private static State closeAsked(State s, Close close, Out out) {
+    public static State closeAsked(State s, Close close, Out out) {
         List<Long> tabs = new ArrayList<>();
         List<Long> unsaved = new ArrayList<>();
         for (long id : close.tabs()) {
@@ -1155,7 +1144,7 @@ public final class Editor {
      * it is unanswered, and every way through the chain answers exactly once. Only the main window's close is a quit;
      * any other (the framework's About) holds nothing of the editor's, so it closes at once.
      */
-    private static State quitAsked(State s, CloseRequested quit, Out out) {
+    public static State quitAsked(State s, CloseRequested quit, Out out) {
         if (!quit.main()) {
             out.send(CloseAnswer.TOPIC, new CloseAnswer(quit.ticket(), true));
             return s;
@@ -1175,7 +1164,7 @@ public final class Editor {
     }
 
     /** Ask about the unsaved tabs, and hold the run for the answer. The question's number is the run's. */
-    private static State ask(State s, Unsaved u, Out out) {
+    public static State ask(State s, Unsaved u, Out out) {
         Closing c = s.closings().get(out.run());
         String names = names(s.doc(), c.unsaved());
         String several = c.unsaved().size() == 1
@@ -1210,24 +1199,24 @@ public final class Editor {
     }
 
     /** Ask the view for every unsaved tab's text, in one message, and hold the run until every write has landed. */
-    private static State saveThem(State s, Confirmed yes, Out out) {
+    public static State saveThem(State s, Confirmed yes, Out out) {
         Closing c = s.closings().get(out.run());
         out.send(Messages.FLUSH_TOPIC, new Flush(c.unsaved()));
         return s.withClosing(out.run(), c.holding(out.hold(), Set.copyOf(c.unsaved())));
     }
 
-    private static State discard(State s, Declined no, Out out) {
+    public static State discard(State s, Declined no, Out out) {
         out.result(new Ready());
         return s;
     }
 
-    private static State finish(State s, Ready ready, Out out) {
+    public static State finish(State s, Ready ready, Out out) {
         Closing c = s.closings().get(out.run());
         return close(s.withoutClosing(out.run()), c, out);
     }
 
     /** The person cancelled, or a save did not land: close nothing, and keep the window if it was a quit. */
-    private static State stop(State s, Stop why, Out out) {
+    public static State stop(State s, Stop why, Out out) {
         Closing c = s.closings().get(out.run());
         if (c.gate() != NO_GATE) {
             out.send(CloseAnswer.TOPIC, new CloseAnswer(c.gate(), false));
@@ -1240,7 +1229,7 @@ public final class Editor {
      * means the disk is stuck): stop as a failed save does, and say so. A write that lands later says it was saved and
      * finds no closing waiting on it.
      */
-    private static State late(State s, TimedOut late, Out out) {
+    public static State late(State s, TimedOut late, Out out) {
         refuse(out, "Saving took too long, so nothing was closed");
         return stop(s, new Failed(), out);
     }
@@ -1284,7 +1273,7 @@ public final class Editor {
      * Run what was chosen: at once if nothing is unsaved, else save every unsaved tab first and hold the run until the
      * writes land, as a close does. The run's id is the chain's, which the console's tab is known by.
      */
-    private static State runAsked(State s, RunThis r, Out out) {
+    public static State runAsked(State s, RunThis r, Out out) {
         List<Long> unsaved = new ArrayList<>();
         for (Doc.Entry e : s.doc().tabs()) {
             if (e.dirty()) {
@@ -1301,7 +1290,7 @@ public final class Editor {
     }
 
     /** Everything is saved: start it. */
-    private static State launch(State s, Ready ready, Out out) {
+    public static State launch(State s, Ready ready, Out out) {
         Closing c = s.closings().get(out.run());
         Offer offer = c.launch().orElseThrow();
         out.send(Messages.START_RUN_TOPIC, new StartRun(out.run(), offer, COLS, ROWS));
@@ -1310,12 +1299,12 @@ public final class Editor {
     }
 
     /** A save did not land, and said so: what would have run on it is not run. */
-    private static State notRun(State s, Failed why, Out out) {
+    public static State notRun(State s, Failed why, Out out) {
         return s.withoutClosing(out.run());
     }
 
     /** The saves did not land in time: nothing is run, and the status line says why. */
-    private static State runLate(State s, TimedOut late, Out out) {
+    public static State runLate(State s, TimedOut late, Out out) {
         refuse(out, "Saving took too long, so nothing was run");
         return s.withoutClosing(out.run());
     }

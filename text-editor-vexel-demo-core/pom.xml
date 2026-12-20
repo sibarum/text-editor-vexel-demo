@@ -96,6 +96,13 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
         </dependency>
+        <!-- EditorTest builds the closing and running flows (-gui's Closings) as the generated wiring does, on its own
+             tick: the coordinator is the runtime's flow module. -->
+        <dependency>
+            <groupId>dev.vexelray.runtime</groupId>
+            <artifactId>vexelray-runtime-flow</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <!-- RunsTest asks the platform what a program is: exactly one pty OS module, for the tests only. The application

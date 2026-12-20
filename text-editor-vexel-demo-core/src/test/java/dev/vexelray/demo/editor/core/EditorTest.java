@@ -56,6 +56,8 @@ import dev.vexelray.framework.core.CloseRequested;
 import dev.vexelray.framework.core.WindowClosed;
 import dev.vexelray.framework.core.WindowCommand;
 import dev.vexelray.framework.core.WindowOpened;
+import dev.vexelray.runtime.api.Retrigger;
+import dev.vexelray.runtime.flow.Flow;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,6 +66,9 @@ import sibarum.atchung.Atchung;
 import sibarum.atchung.Fatal;
 import sibarum.atchung.HandClock;
 import sibarum.atchung.Inbox;
+import sibarum.atchung.Ledger;
+import sibarum.atchung.Step;
+import sibarum.atchung.TimedOut;
 import sibarum.atchung.Tick;
 import sibarum.atchung.Topic;
 
@@ -107,7 +112,7 @@ class EditorTest {
         clock = new HandClock(bus);
         // Time is the test's: a bound is kept by this clock, and a default bound that runs out fails the test.
         tick = bus.tick(null).alarm(clock).whenOverdue(Tick.Overdue.FAIL);
-        editor = new Editor(tick.inbox("editor"));
+        editor = wired();
         Inbox heard = tick.inbox("heard");
         for (Topic<?> t : List.of(Messages.SHOW_FOLDER_TOPIC, Messages.PATH_REFUSED_TOPIC, Messages.ADD_TAB_TOPIC, Messages.FRONT_TAB_TOPIC,
                 Messages.CLOSE_TABS_TOPIC, Messages.RETITLE_TOPIC, Messages.CAPTION_TOPIC, Messages.STATUS_TOPIC,
@@ -119,6 +124,49 @@ class EditorTest {
                 Messages.STOP_SCAN_TOPIC, Messages.REPOS_TOPIC, Messages.NEW_SCRATCH_TOPIC, dev.vexelray.framework.core.PickFile.TOPIC)) {
             listen(heard, t);
         }
+    }
+
+    /**
+     * The editor as the generated wiring builds it (runtime flows plan F6): its ledger's builder made from
+     * {@link Editor.State#INITIAL}, the steps of {@code -gui}'s {@code Closings} declared on it first, and those flows'
+     * coordinators on this test's tick. The flows' links are written again here as {@code Closings} writes them, since a
+     * {@code -core} test cannot reach the wiring {@code -gui} generates; {@code ViewTest} runs the generated ones.
+     */
+    private Editor wired() {
+        Ledger.Builder<Editor.State> b = Ledger.of(Editor.State.INITIAL);
+        Step<Editor.State, Close> closeAsked = b.step("closeTabs.closeAsked", Editor::closeAsked);
+        Step<Editor.State, Editor.Unsaved> ask = b.step("closeTabs.ask", Editor::ask);
+        Step<Editor.State, Editor.Confirmed> saveThem = b.step("closeTabs.saveThem", Editor::saveThem);
+        Step<Editor.State, Editor.Declined> discard = b.step("closeTabs.discard", Editor::discard);
+        Step<Editor.State, Editor.Stop> stop = b.step("closeTabs.stop", Editor::stop);
+        Step<Editor.State, Editor.Ready> finish = b.step("closeTabs.finish", Editor::finish);
+        Step<Editor.State, TimedOut> late = b.step("closeTabs.late", Editor::late);
+        Step<Editor.State, RunThis> runAsked = b.step("run.runAsked", Editor::runAsked);
+        Step<Editor.State, Editor.Ready> launch = b.step("run.launch", Editor::launch);
+        Step<Editor.State, Editor.Failed> notRun = b.step("run.notRun", Editor::notRun);
+        Step<Editor.State, TimedOut> runLate = b.step("run.runLate", Editor::runLate);
+
+        Editor built = new Editor(tick.inbox("editor"), b);
+        Ledger<Editor.State> ledger = b.built();
+        Flow.on("closeTabs", Messages.CLOSE_TOPIC)
+                .then(Close.class, Flow.mutate(ledger, closeAsked))
+                .then(Editor.Unsaved.class, Flow.mutate(ledger, ask))
+                .then(Editor.Confirmed.class, Flow.mutate(ledger, saveThem))
+                .or(Editor.Declined.class, Flow.mutate(ledger, discard))
+                .or(Editor.Cancelled.class, Flow.mutate(ledger, stop))
+                .then(Editor.Ready.class, Flow.mutate(ledger, finish))
+                .or(Editor.Failed.class, Flow.mutate(ledger, stop))
+                .or(TimedOut.class, Flow.mutate(ledger, late))
+                .retrigger(Retrigger.MANY)
+                .build(tick.inbox("closeTabs"), bus);
+        Flow.on("run", Messages.RUN_THIS_TOPIC)
+                .then(RunThis.class, Flow.mutate(ledger, runAsked))
+                .then(Editor.Ready.class, Flow.mutate(ledger, launch))
+                .or(Editor.Failed.class, Flow.mutate(ledger, notRun))
+                .or(TimedOut.class, Flow.mutate(ledger, runLate))
+                .retrigger(Retrigger.MANY)
+                .build(tick.inbox("run"), bus);
+        return built;
     }
 
     @AfterEach
