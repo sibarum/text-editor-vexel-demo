@@ -135,7 +135,7 @@ import java.util.Set;
  * thing without a window.
  */
 @Component
-@Hears({Go.class, Add.class, Open.class, FileRead.class, Found.class,
+@Hears({Go.class, Add.class, Open.class, Found.class,
         Created.class, ScratchMade.class, Relocated.class, Fronted.class, Edited.class, Save.class, Written.class,
         Answer.class, CloseRequested.class, OpenProject.class, WindowClosed.class,
         ReposFound.class, Scanned.class, WelcomeAsked.class, NewFileAsked.class, Picked.class})
@@ -400,7 +400,6 @@ public final class Editor {
         Step<State, Go> go = b.step("go", Editor::go);
         Step<State, Add> add = b.step("add", Editor::add);
         Step<State, Open> open = b.step("open", Editor::open);
-        Step<State, FileRead> fileRead = b.step("fileRead", Editor::fileRead);
         Step<State, Found> found = b.step("found", Editor::found);
         Step<State, Created> created = b.step("created", Editor::created);
         Step<State, ScratchMade> scratchMade = b.step("scratchMade", Editor::scratchMade);
@@ -432,7 +431,6 @@ public final class Editor {
         b.on(Messages.GO_TOPIC, go)
                 .on(Messages.ADD_TOPIC, add)
                 .on(Messages.OPEN_TOPIC, open)
-                .on(Messages.FILE_READ_TOPIC, fileRead)
                 .on(Messages.FOUND_TOPIC, found)
                 .on(Messages.CREATED_TOPIC, created)
                 .on(Messages.SCRATCH_MADE_TOPIC, scratchMade)
@@ -769,8 +767,11 @@ public final class Editor {
         return s.reading(file, true);
     }
 
-    /** What {@link ReadFile} made of a file: a new tab, or a reason on the status line. */
-    private static State fileRead(State s, FileRead r, Out out) {
+    /**
+     * What {@link ReadFile} made of a file: a new tab, or a reason on the status line. {@code -gui}'s {@code EditorTrips}
+     * hands it here from each {@link Read} the editor sends (runtime flows plan F6).
+     */
+    public static State fileRead(State s, FileRead r, Out out) {
         State next = s.reading(r.path(), false);
         boolean restoring = r.why() == Why.RESTORE_FILE;
         String name = String.valueOf(r.path().getFileName());

@@ -2,12 +2,15 @@ package dev.vexelray.demo.editor;
 
 import dev.vexelray.demo.editor.core.Editor;
 import dev.vexelray.demo.editor.core.Editor.State;
+import dev.vexelray.demo.editor.core.Messages.FileRead;
 import dev.vexelray.demo.editor.core.FindProject;
 import dev.vexelray.demo.editor.core.Messages.ProjectFound;
 import dev.vexelray.demo.editor.core.Messages.ProjectWanted;
+import dev.vexelray.demo.editor.core.Messages.Read;
 import dev.vexelray.demo.editor.core.Messages.Recall;
 import dev.vexelray.demo.editor.core.Messages.Recalled;
 import dev.vexelray.demo.editor.core.Messages.RevealAsked;
+import dev.vexelray.demo.editor.core.ReadFile;
 import dev.vexelray.demo.editor.core.ReadSession;
 import dev.vexelray.framework.core.WindowOpened;
 import dev.vexelray.runtime.api.Flow;
@@ -27,6 +30,17 @@ import dev.vexelray.runtime.api.Retrigger;
 public final class EditorTrips {
 
     private EditorTrips() {
+    }
+
+    /**
+     * A file read: each {@link Read} the editor sends, for a file opened, named on the command line or brought back with
+     * the session, is ReadFile's to work, and what it made of the file is the editor's. Each read is its own run.
+     */
+    static Flow open() {
+        return Flow.on(Read.class)
+                .then(Read.class, Flow.work(ReadFile.class)).forever()
+                .then(FileRead.class, Flow.step(State.class, Editor::fileRead))
+                .retrigger(Retrigger.MANY);
     }
 
     /**
