@@ -103,6 +103,10 @@ class EditorTest {
     private Editor editor;
     /** Everything the editor sent, in order. */
     private final List<Object> sent = new ArrayList<>();
+    /** What FindProject answers next, in the reveal flow this test builds. */
+    private final java.util.ArrayDeque<ProjectFound> projects = new java.util.ArrayDeque<>();
+    /** The flows' jobs this test was asked to run, run once the tick that asked them has. */
+    private final java.util.ArrayDeque<Runnable> jobs = new java.util.ArrayDeque<>();
 
     @BeforeEach
     void build() {
@@ -145,6 +149,7 @@ class EditorTest {
         Step<Editor.State, Editor.Ready> launch = b.step("run.launch", Editor::launch);
         Step<Editor.State, Editor.Failed> notRun = b.step("run.notRun", Editor::notRun);
         Step<Editor.State, TimedOut> runLate = b.step("run.runLate", Editor::runLate);
+        Step<Editor.State, ProjectFound> projectFound = b.step("reveal.projectFound", Editor::projectFound);
 
         Editor built = new Editor(tick.inbox("editor"), b);
         Ledger<Editor.State> ledger = b.built();
@@ -166,6 +171,17 @@ class EditorTest {
                 .or(TimedOut.class, Flow.mutate(ledger, runLate))
                 .retrigger(Retrigger.MANY)
                 .build(tick.inbox("run"), bus);
+        // The job is this test's: what it was asked is sent, and it answers what the test queued, or no project.
+        Flow.on("reveal", Messages.REVEAL_ASKED_TOPIC)
+                .then(RevealAsked.class, Flow.decide((RevealAsked r) -> new ProjectWanted(r.file())))
+                .then(ProjectWanted.class, Flow.work((ProjectWanted w) -> {
+                    sent.add(w);
+                    ProjectFound queued = projects.poll();
+                    return queued != null ? queued : new ProjectFound(w.file(), Optional.empty());
+                })).forever()
+                .then(ProjectFound.class, Flow.mutate(ledger, projectFound))
+                .retrigger(Retrigger.RESTART)
+                .build(tick.inbox("reveal"), bus, jobs::add);
         return built;
     }
 
@@ -182,6 +198,10 @@ class EditorTest {
     private <T> void tell(Topic<T> topic, T message) {
         bus.publish(topic, message);
         tick.run(System.nanoTime() + 60_000_000_000L);
+        while (!jobs.isEmpty()) {   // a flow's job answers later, as on the job lane: after the tick that asked it
+            jobs.poll().run();
+            tick.run(System.nanoTime() + 60_000_000_000L);
+        }
     }
 
     /** What was sent of one kind, in order, and forget everything sent so far. */
@@ -942,6 +962,12 @@ class EditorTest {
         sent.clear();
     }
 
+    /** The view asks to reveal {@code found}'s file, and FindProject answers {@code found}. */
+    private void revealed(ProjectFound found) {
+        projects.add(found);
+        tell(Messages.REVEAL_ASKED_TOPIC, new RevealAsked(found.file()));
+    }
+
     @Test
     void revealAsksWhichProjectTheFileIsIn() {
         Path a = file("a.txt");
@@ -955,7 +981,7 @@ class EditorTest {
         showing(dir.resolve("elsewhere"));
         Path project = dir.resolve("project");
         Path a = project.resolve("module/src/A.java");
-        tell(Messages.PROJECT_FOUND_TOPIC, new ProjectFound(a, Optional.of(project)));
+        revealed(new ProjectFound(a, Optional.of(project)));
         List<Object> shown = sent.stream().filter(m -> m instanceof ShowFolder || m instanceof RevealRow).toList();
         assertEquals(List.of(new ShowFolder(project, true), new RevealRow(a)), shown, "a swap the person asked for");
         assertEquals(project, editor.state().doc().folder());
@@ -965,7 +991,7 @@ class EditorTest {
     void aFileInTheProjectShownRevealsItsRowWithoutListingAgain() {
         showing(dir);
         Path a = file("src/A.java");
-        tell(Messages.PROJECT_FOUND_TOPIC, new ProjectFound(a, Optional.of(dir)));
+        revealed(new ProjectFound(a, Optional.of(dir)));
         assertTrue(sent.stream().noneMatch(ShowFolder.class::isInstance), "nothing listed again");
         assertEquals(List.of(new RevealRow(a)), took(RevealRow.class));
     }
@@ -974,12 +1000,12 @@ class EditorTest {
     void aFileInNoProjectStaysInTheFolderShownOrShowsItsOwn() {
         showing(dir);
         Path inside = file("notes/a.md");
-        tell(Messages.PROJECT_FOUND_TOPIC, new ProjectFound(inside, Optional.empty()));
+        revealed(new ProjectFound(inside, Optional.empty()));
         assertTrue(sent.stream().noneMatch(ShowFolder.class::isInstance), "the folder shown keeps it");
         assertEquals(List.of(new RevealRow(inside)), took(RevealRow.class));
 
         Path outside = dir.getParent().resolve("loose/b.md");
-        tell(Messages.PROJECT_FOUND_TOPIC, new ProjectFound(outside, Optional.empty()));
+        revealed(new ProjectFound(outside, Optional.empty()));
         assertEquals(List.of(new ShowFolder(outside.getParent(), true)), took(ShowFolder.class));
     }
 

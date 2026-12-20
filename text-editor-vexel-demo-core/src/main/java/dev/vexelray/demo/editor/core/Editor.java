@@ -24,7 +24,6 @@ import dev.vexelray.demo.editor.core.Messages.Offer;
 import dev.vexelray.demo.editor.core.Messages.Open;
 import dev.vexelray.demo.editor.core.Messages.OpenProject;
 import dev.vexelray.demo.editor.core.Messages.ProjectFound;
-import dev.vexelray.demo.editor.core.Messages.ProjectWanted;
 import dev.vexelray.demo.editor.core.Messages.Read;
 import dev.vexelray.demo.editor.core.Messages.Recent;
 import dev.vexelray.demo.editor.core.Messages.Recall;
@@ -33,7 +32,6 @@ import dev.vexelray.demo.editor.core.Messages.Recalled;
 import dev.vexelray.demo.editor.core.Messages.Relocated;
 import dev.vexelray.demo.editor.core.Messages.Remember;
 import dev.vexelray.demo.editor.core.Messages.Retitle;
-import dev.vexelray.demo.editor.core.Messages.RevealAsked;
 import dev.vexelray.demo.editor.core.Messages.RevealRow;
 import dev.vexelray.demo.editor.core.Messages.RunThis;
 import dev.vexelray.demo.editor.core.Messages.Save;
@@ -141,12 +139,12 @@ import java.util.Set;
 @Component
 @Hears({WindowOpened.class, Recalled.class, Go.class, Add.class, Open.class, FileRead.class, Found.class,
         Created.class, ScratchMade.class, Relocated.class, Fronted.class, Edited.class, Save.class, Written.class,
-        Answer.class, CloseRequested.class, RevealAsked.class, ProjectFound.class, OpenProject.class, WindowClosed.class,
+        Answer.class, CloseRequested.class, OpenProject.class, WindowClosed.class,
         ReposFound.class, Scanned.class, WelcomeAsked.class, NewFileAsked.class, Picked.class})
 @Publishes({ShowFolder.class, PathRefused.class, AddTab.class, FrontTab.class, CloseTabs.class, Retitle.class, Moved.class,
         Caption.class, Status.class, Ask.class, Flush.class, SaveFailed.class, CloseAnswer.class,
         Read.class, Write.class, Find.class, Create.class, Recall.class, Remember.class, Plain.class, Recent.class,
-        Dropping.class, StartRun.class, ProjectWanted.class, RevealRow.class, Welcome.class, WindowCommand.class,
+        Dropping.class, StartRun.class, RevealRow.class, Welcome.class, WindowCommand.class,
         Scan.class, StopScan.class, Repos.class, NewScratch.class, PickFile.class})
 public final class Editor {
 
@@ -416,8 +414,6 @@ public final class Editor {
         Step<State, Save> save = b.step("save", Editor::save);
         Step<State, Written> written = b.step("written", Editor::written);
         Step<State, Answer> answered = b.step("answered", Editor::answered);
-        Step<State, RevealAsked> revealAsked = b.step("revealAsked", Editor::revealAsked);
-        Step<State, ProjectFound> projectFound = b.step("projectFound", Editor::projectFound);
         Step<State, OpenProject> chosen = b.step("chosen", Editor::chosen);
         Step<State, WindowClosed> windowClosed = b.step("windowClosed", Editor::windowClosed);
         Step<State, ReposFound> reposFound = b.step("reposFound", Editor::reposFound);
@@ -452,8 +448,6 @@ public final class Editor {
                 .on(Messages.SAVE_TOPIC, save)
                 .on(Messages.WRITTEN_TOPIC, written)
                 .on(Answer.TOPIC, answered)
-                .on(Messages.REVEAL_ASKED_TOPIC, revealAsked)
-                .on(Messages.PROJECT_FOUND_TOPIC, projectFound)
                 .on(Messages.OPEN_PROJECT_TOPIC, chosen)
                 .on(WindowClosed.TOPIC, windowClosed)
                 .on(Messages.REPOS_FOUND_TOPIC, reposFound)
@@ -946,17 +940,12 @@ public final class Editor {
         return remember(next, out);
     }
 
-    /** Reveal in navigator: which project the file is in is the disk's to say. */
-    private static State revealAsked(State s, RevealAsked r, Out out) {
-        out.send(Messages.PROJECT_WANTED_TOPIC, new ProjectWanted(r.file()));
-        return s;
-    }
-
     /**
      * The project a file to reveal is in: shown, unless it is shown already, and then the file's row revealed in it.
      * A file in no project stays in the folder shown if it is in it, and otherwise shows the folder it is in.
+     * {@code -gui}'s {@code EditorTrips} asks for it, when the view asks to reveal a file (runtime flows plan F6).
      */
-    private static State projectFound(State s, ProjectFound p, Out out) {
+    public static State projectFound(State s, ProjectFound p, Out out) {
         Path file = p.file();
         Path shown = s.doc().folder();
         Path root = p.project().orElse(shown != null && file.startsWith(shown) ? shown : file.getParent());

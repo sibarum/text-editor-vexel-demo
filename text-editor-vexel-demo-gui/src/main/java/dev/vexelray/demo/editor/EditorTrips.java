@@ -1,0 +1,43 @@
+package dev.vexelray.demo.editor;
+
+import dev.vexelray.demo.editor.core.Editor;
+import dev.vexelray.demo.editor.core.Editor.State;
+import dev.vexelray.demo.editor.core.FindProject;
+import dev.vexelray.demo.editor.core.Messages.ProjectFound;
+import dev.vexelray.demo.editor.core.Messages.ProjectWanted;
+import dev.vexelray.demo.editor.core.Messages.RevealAsked;
+import dev.vexelray.runtime.api.Flow;
+import dev.vexelray.runtime.api.Flows;
+import dev.vexelray.runtime.api.Retrigger;
+
+/**
+ * The editor's own round trips to its jobs, each a flow (runtime flows plan F6): something asks, a job answers on the
+ * offload lane, and the editor acts on the answer on its ledger, with the rest of what it does. Nothing else hears the
+ * answer, and the editor has no handler for it of its own: the flow hands it on.
+ *
+ * <p>Only the trips that are one request and one answer are here. Opening, finding and creating are not: each request
+ * is sent by several of the editor's steps (a click, a found path, the restored session asking one file at a time),
+ * and one answer leads to the next request, so they stay the editor's own steps on the jobs' topics.
+ */
+@Flows
+public final class EditorTrips {
+
+    private EditorTrips() {
+    }
+
+    /**
+     * Reveal a file in the navigator: which project it is in is the disk's to say, and the editor shows that project
+     * and the file's row in it. A second reveal while the first is looking is the one the person wants now.
+     */
+    static Flow reveal() {
+        return Flow.on(RevealAsked.class)
+                .then(RevealAsked.class, Flow.decide(EditorTrips::wanted))
+                .then(ProjectWanted.class, Flow.work(FindProject.class)).forever()
+                .then(ProjectFound.class, Flow.step(State.class, Editor::projectFound))
+                .retrigger(Retrigger.RESTART);
+    }
+
+    static ProjectWanted wanted(RevealAsked r) {
+        return new ProjectWanted(r.file());
+    }
+}
