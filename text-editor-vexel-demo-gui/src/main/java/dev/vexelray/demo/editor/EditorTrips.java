@@ -5,7 +5,11 @@ import dev.vexelray.demo.editor.core.Editor.State;
 import dev.vexelray.demo.editor.core.FindProject;
 import dev.vexelray.demo.editor.core.Messages.ProjectFound;
 import dev.vexelray.demo.editor.core.Messages.ProjectWanted;
+import dev.vexelray.demo.editor.core.Messages.Recall;
+import dev.vexelray.demo.editor.core.Messages.Recalled;
 import dev.vexelray.demo.editor.core.Messages.RevealAsked;
+import dev.vexelray.demo.editor.core.ReadSession;
+import dev.vexelray.framework.core.WindowOpened;
 import dev.vexelray.runtime.api.Flow;
 import dev.vexelray.runtime.api.Flows;
 import dev.vexelray.runtime.api.Retrigger;
@@ -23,6 +27,25 @@ import dev.vexelray.runtime.api.Retrigger;
 public final class EditorTrips {
 
     private EditorTrips() {
+    }
+
+    /**
+     * The session brought back: once the main window exists, ReadSession says what the last one left and what the
+     * command line named, and the editor brings it back. Another window opening (the framework's About) is its own
+     * run, which ends with nothing asked and leaves the main window's alone. Heard from the framework, so a test that builds the tree headless, which never opens a
+     * window, restores nothing.
+     */
+    static Flow recall() {
+        return Flow.on(WindowOpened.class)
+                .then(WindowOpened.class, Flow.decide(EditorTrips::recalling))
+                .then(Recall.class, Flow.work(ReadSession.class)).forever()
+                .then(Recalled.class, Flow.step(State.class, Editor::recalled))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /** The main window asks for the session; any other is told back, which no link takes. */
+    static Object recalling(WindowOpened opened) {
+        return opened.main() ? new Recall() : opened;
     }
 
     /**

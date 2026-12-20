@@ -105,6 +105,10 @@ class EditorTest {
     private final List<Object> sent = new ArrayList<>();
     /** What FindProject answers next, in the reveal flow this test builds. */
     private final java.util.ArrayDeque<ProjectFound> projects = new java.util.ArrayDeque<>();
+    /** What ReadSession answers next, in the recall flow this test builds. */
+    private final java.util.ArrayDeque<Recalled> sessions = new java.util.ArrayDeque<>();
+    /** How many times ReadSession was asked. */
+    private int recalls;
     /** The flows' jobs this test was asked to run, run once the tick that asked them has. */
     private final java.util.ArrayDeque<Runnable> jobs = new java.util.ArrayDeque<>();
 
@@ -150,6 +154,7 @@ class EditorTest {
         Step<Editor.State, Editor.Failed> notRun = b.step("run.notRun", Editor::notRun);
         Step<Editor.State, TimedOut> runLate = b.step("run.runLate", Editor::runLate);
         Step<Editor.State, ProjectFound> projectFound = b.step("reveal.projectFound", Editor::projectFound);
+        Step<Editor.State, Recalled> recalled = b.step("recall.recalled", Editor::recalled);
 
         Editor built = new Editor(tick.inbox("editor"), b);
         Ledger<Editor.State> ledger = b.built();
@@ -172,6 +177,15 @@ class EditorTest {
                 .retrigger(Retrigger.MANY)
                 .build(tick.inbox("run"), bus);
         // The job is this test's: what it was asked is sent, and it answers what the test queued, or no project.
+        Flow.on("recall", WindowOpened.TOPIC)
+                .then(WindowOpened.class, Flow.decide((WindowOpened o) -> o.main() ? new Recall() : o))
+                .then(Recall.class, Flow.work((Recall r) -> {
+                    recalls++;
+                    return java.util.Objects.requireNonNull(sessions.poll(), "no session queued for ReadSession");
+                })).forever()
+                .then(Recalled.class, Flow.mutate(ledger, recalled))
+                .retrigger(Retrigger.MANY)
+                .build(tick.inbox("recall"), bus, jobs::add);
         Flow.on("reveal", Messages.REVEAL_ASKED_TOPIC)
                 .then(RevealAsked.class, Flow.decide((RevealAsked r) -> new ProjectWanted(r.file())))
                 .then(ProjectWanted.class, Flow.work((ProjectWanted w) -> {
@@ -211,6 +225,12 @@ class EditorTest {
         return out;
     }
 
+    /** The main window opens, and ReadSession answers {@code r}. */
+    private void recall(Recalled r) {
+        sessions.add(r);
+        tell(WindowOpened.TOPIC, new WindowOpened(CloseRequested.MAIN));
+    }
+
     /** What ReadSession would answer, with no recent folders and started in {@code dir}. */
     private Recalled recalled(Optional<Path> folder, List<Path> files, Optional<Path> front, List<Path> arguments) {
         return new Recalled(folder, files, front, List.of(), arguments, dir, dir);
@@ -221,7 +241,12 @@ class EditorTest {
      * the last session showed (or the one started in). Forgets what Welcome sent.
      */
     private void start(Recalled r) {
-        tell(Messages.RECALLED_TOPIC, r);
+        recall(r);
+        chosen(r);
+    }
+
+    /** The person chooses the folder {@code r} would show in Welcome. Forgets what was sent before. */
+    private void chosen(Recalled r) {
         sent.clear();
         tell(Messages.OPEN_PROJECT_TOPIC, new OpenProject(r.folder().orElse(r.started())));
         sent.removeIf(m -> m instanceof WindowCommand || m instanceof StopScan);
@@ -684,11 +709,11 @@ class EditorTest {
         Path a = file("a.txt");
         Path b = file("b.txt");
         tell(WindowOpened.TOPIC, new WindowOpened("about"));
-        assertTrue(took(Recall.class).isEmpty(), "another window opening brought the session back");
-        tell(WindowOpened.TOPIC, new WindowOpened(CloseRequested.MAIN));
-        assertEquals(List.of(new Recall()), took(Recall.class));
-
-        start(recalled(Optional.of(dir), List.of(a, b), Optional.of(a), List.of()));
+        assertEquals(0, recalls, "another window opening brought the session back");
+        Recalled session = recalled(Optional.of(dir), List.of(a, b), Optional.of(a), List.of());
+        recall(session);
+        assertEquals(1, recalls, "the main window asked once");
+        chosen(session);
         assertEquals(List.of(new Find(dir, Why.RESTORE_FOLDER)), took(Find.class));
         tell(Messages.FOUND_TOPIC, new Found(dir, Why.RESTORE_FOLDER, Kind.FOLDER));
         assertEquals(List.of(new Read(a, Why.RESTORE_FILE, true)), took(Read.class), "only the first file");
@@ -735,7 +760,7 @@ class EditorTest {
     void aWindowOnFilesAloneIsPlainAndKeepsNoSession() {
         Path a = file("a.txt");
         Path b = file("b.txt");
-        tell(Messages.RECALLED_TOPIC, recalled(Optional.of(dir), List.of(b), Optional.of(b), List.of(a)));
+        recall(recalled(Optional.of(dir), List.of(b), Optional.of(b), List.of(a)));
         assertEquals(List.of(WindowCommand.show(CloseRequested.MAIN), new Recent(List.of()), new Plain(),
                         new Find(a, Why.ARGUMENT)), List.copyOf(sent),
                 "no Welcome; the main window up, plain, then only the argument: no folder, no remembered files");
@@ -751,7 +776,7 @@ class EditorTest {
     /** A folder among the arguments is shown, which is what brings a plain window's navigator back. */
     @Test
     void aFolderArgumentIsShown() {
-        tell(Messages.RECALLED_TOPIC, recalled(Optional.empty(), List.of(), Optional.empty(), List.of(dir)));
+        recall(recalled(Optional.empty(), List.of(), Optional.empty(), List.of(dir)));
         assertEquals(List.of(new Find(dir, Why.ARGUMENT)), took(Find.class));
         tell(Messages.FOUND_TOPIC, new Found(dir, Why.ARGUMENT, Kind.FOLDER));
         assertEquals(List.of(new ShowFolder(dir)), took(ShowFolder.class));
@@ -764,8 +789,7 @@ class EditorTest {
     void aLaunchNamingNothingPutsWelcomeUpAndWaits() {
         Path old = dir.resolve("old");
         Path started = dir.resolve("started");
-        tell(Messages.RECALLED_TOPIC,
-                new Recalled(Optional.of(dir), List.of(file("a.txt")), Optional.empty(), List.of(old, dir), List.of(),
+        recall(new Recalled(Optional.of(dir), List.of(file("a.txt")), Optional.empty(), List.of(old, dir), List.of(),
                         started, dir));
         assertEquals(List.of(new Welcome(List.of(dir, old, started)), new Scan(dir)), List.copyOf(sent),
                 "Welcome, each folder once and the last session's first, and the home folder scanned for repositories;"
@@ -776,7 +800,7 @@ class EditorTest {
     @Test
     void choosingTheLastSessionsFolderBringsItBack() {
         Path a = file("a.txt");
-        tell(Messages.RECALLED_TOPIC, recalled(Optional.of(dir), List.of(a), Optional.of(a), List.of()));
+        recall(recalled(Optional.of(dir), List.of(a), Optional.of(a), List.of()));
         sent.clear();
         tell(Messages.OPEN_PROJECT_TOPIC, new OpenProject(dir));
         assertEquals(List.of(new StopScan(), WindowCommand.show(CloseRequested.MAIN), new Recent(List.of()),
@@ -792,8 +816,7 @@ class EditorTest {
     void choosingAnotherFolderOpensItAloneAndTheLastOneIsRecent() {
         Path other = dir.resolve("other");
         Path old = dir.resolve("old");
-        tell(Messages.RECALLED_TOPIC,
-                new Recalled(Optional.of(dir), List.of(file("a.txt")), Optional.empty(), List.of(old, other), List.of(),
+        recall(new Recalled(Optional.of(dir), List.of(file("a.txt")), Optional.empty(), List.of(old, other), List.of(),
                         dir, dir));
         sent.clear();
         tell(Messages.OPEN_PROJECT_TOPIC, new OpenProject(other));
@@ -813,8 +836,7 @@ class EditorTest {
         Path old = dir.resolve("old");
         Path a = dir.resolve("a");
         Path b = dir.resolve("b");
-        tell(Messages.RECALLED_TOPIC,
-                new Recalled(Optional.of(dir), List.of(), Optional.empty(), List.of(old), List.of(), dir, dir));
+        recall(new Recalled(Optional.of(dir), List.of(), Optional.empty(), List.of(old), List.of(), dir, dir));
         sent.clear();
         tell(Messages.REPOS_FOUND_TOPIC, new ReposFound(List.of(a, old), 3));
         tell(Messages.REPOS_FOUND_TOPIC, new ReposFound(List.of(a, b), 1200));
@@ -869,7 +891,7 @@ class EditorTest {
      */
     @Test
     void aNewFileAtStartIsAPlainWindowOnAnUntitledFile() {
-        tell(Messages.RECALLED_TOPIC, recalled(Optional.of(dir), List.of(file("a.txt")), Optional.empty(), List.of()));
+        recall(recalled(Optional.of(dir), List.of(file("a.txt")), Optional.empty(), List.of()));
         sent.clear();
         tell(Messages.NEW_FILE_ASKED_TOPIC, new Messages.NewFileAsked());
         assertEquals(List.of(new StopScan(), WindowCommand.show(CloseRequested.MAIN), new Plain(),
@@ -942,7 +964,7 @@ class EditorTest {
     /** Welcome closed with nothing chosen quits; closed after a choice, or a second choice, changes nothing. */
     @Test
     void closingWelcomeBeforeChoosingQuits() {
-        tell(Messages.RECALLED_TOPIC, recalled(Optional.of(dir), List.of(), Optional.empty(), List.of()));
+        recall(recalled(Optional.of(dir), List.of(), Optional.empty(), List.of()));
         sent.clear();
         tell(WindowClosed.TOPIC, new WindowClosed(Messages.WELCOME));
         assertEquals(List.of(WindowCommand.close(CloseRequested.MAIN)), took(WindowCommand.class));

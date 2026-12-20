@@ -26,7 +26,6 @@ import dev.vexelray.demo.editor.core.Messages.OpenProject;
 import dev.vexelray.demo.editor.core.Messages.ProjectFound;
 import dev.vexelray.demo.editor.core.Messages.Read;
 import dev.vexelray.demo.editor.core.Messages.Recent;
-import dev.vexelray.demo.editor.core.Messages.Recall;
 import dev.vexelray.demo.editor.core.Messages.Plain;
 import dev.vexelray.demo.editor.core.Messages.Recalled;
 import dev.vexelray.demo.editor.core.Messages.Relocated;
@@ -64,7 +63,6 @@ import dev.vexelray.framework.core.PickFile;
 import dev.vexelray.framework.core.Picked;
 import dev.vexelray.framework.core.WindowClosed;
 import dev.vexelray.framework.core.WindowCommand;
-import dev.vexelray.framework.core.WindowOpened;
 import sibarum.atchung.Chain;
 import sibarum.atchung.TimedOut;
 import sibarum.atchung.Inbox;
@@ -137,13 +135,13 @@ import java.util.Set;
  * thing without a window.
  */
 @Component
-@Hears({WindowOpened.class, Recalled.class, Go.class, Add.class, Open.class, FileRead.class, Found.class,
+@Hears({Go.class, Add.class, Open.class, FileRead.class, Found.class,
         Created.class, ScratchMade.class, Relocated.class, Fronted.class, Edited.class, Save.class, Written.class,
         Answer.class, CloseRequested.class, OpenProject.class, WindowClosed.class,
         ReposFound.class, Scanned.class, WelcomeAsked.class, NewFileAsked.class, Picked.class})
 @Publishes({ShowFolder.class, PathRefused.class, AddTab.class, FrontTab.class, CloseTabs.class, Retitle.class, Moved.class,
         Caption.class, Status.class, Ask.class, Flush.class, SaveFailed.class, CloseAnswer.class,
-        Read.class, Write.class, Find.class, Create.class, Recall.class, Remember.class, Plain.class, Recent.class,
+        Read.class, Write.class, Find.class, Create.class, Remember.class, Plain.class, Recent.class,
         Dropping.class, StartRun.class, RevealRow.class, Welcome.class, WindowCommand.class,
         Scan.class, StopScan.class, Repos.class, NewScratch.class, PickFile.class})
 public final class Editor {
@@ -399,8 +397,6 @@ public final class Editor {
      * declared on it (runtime flows plan F6). The editor declares its own, and builds it.
      */
     public Editor(Inbox inbox, Ledger.Builder<State> b) {
-        Step<State, WindowOpened> begin = b.step("begin", Editor::begin);
-        Step<State, Recalled> recalled = b.step("recalled", Editor::recalled);
         Step<State, Go> go = b.step("go", Editor::go);
         Step<State, Add> add = b.step("add", Editor::add);
         Step<State, Open> open = b.step("open", Editor::open);
@@ -433,9 +429,7 @@ public final class Editor {
         Step<State, Stop> stop = b.step("stop", Editor::stop);
         Step<State, TimedOut> late = b.step("late", Editor::late);
 
-        b.on(WindowOpened.TOPIC, begin)
-                .on(Messages.RECALLED_TOPIC, recalled)
-                .on(Messages.GO_TOPIC, go)
+        b.on(Messages.GO_TOPIC, go)
                 .on(Messages.ADD_TOPIC, add)
                 .on(Messages.OPEN_TOPIC, open)
                 .on(Messages.FILE_READ_TOPIC, fileRead)
@@ -476,19 +470,6 @@ public final class Editor {
     // ------------------------------------------------------------------ the session, brought back
 
     /**
-     * The main window exists: ask what there is to bring back. Heard from the framework, so a test that builds the tree
-     * headless, which never opens a window, restores nothing and writes no settings. Any other window opening (the
-     * framework's About) changes nothing here.
-     */
-    private static State begin(State s, WindowOpened opened, Out out) {
-        if (!opened.main()) {
-            return s;
-        }
-        out.send(Messages.RECALL_TOPIC, new Recall());
-        return s;
-    }
-
-    /**
      * What the last session left, and what the command line named. With nothing named, the Welcome window comes up
      * and the main window stays hidden until a folder is chosen there ({@link #chosen}); the session is held until
      * then, since which of it comes back depends on the choice.
@@ -501,8 +482,10 @@ public final class Editor {
      * brings nothing back and keeps nothing, so opening a file from a shell leaves the session alone. It is plain, the
      * navigator out of the way, until a folder is shown in it, which a folder among the arguments does. Said before the
      * first argument is looked at, so the navigator is never seen to go.
+     *
+     * <p>{@code -gui}'s {@code EditorTrips} asks ReadSession for it once the main window exists (runtime flows plan F6).
      */
-    private static State recalled(State s, Recalled r, Out out) {
+    public static State recalled(State s, Recalled r, Out out) {
         State known = s.withHome(Optional.of(r.home()));
         if (r.arguments().isEmpty()) {
             out.send(Messages.WELCOME_TOPIC, new Welcome(welcomed(r)));
