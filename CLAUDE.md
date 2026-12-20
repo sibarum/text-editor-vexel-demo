@@ -16,7 +16,9 @@ changing anything, and `Messages.java` before adding a part.
   (`@Subscribe`) where it arrives, and a `@Publishes` where it is sent. If message passing is awkward for something,
   stop and say so rather than reaching around it with a shared object or a callback.
 - **Disk and anything else slow is a `@Job`**: a request on a topic, a reply on another, run on the offload lane. What
-  can go wrong is a field of the reply, never a throw.
+  can go wrong is a field of the reply, never a throw. A view's own request to a job is a flow in `-gui`'s `Requests.java`:
+  the request, worked by the job, told to the view. The view keeps no mailbox for the answer, and nothing else hears it.
+  A new one is a flow there, with a retrigger policy that matches what the view waits for (its javadoc says which).
 - **`Recipes.java`** is what `-gui` builds: one `@Provides` method per part. `TextEditorAppWiring` is generated from
   it, the components and the jobs by an annotation processor while `-gui` compiles. Nobody writes it, so never create
   or edit a file of that name. After a build it is in `text-editor-vexel-demo-gui/target/generated-sources/annotations/`, and it

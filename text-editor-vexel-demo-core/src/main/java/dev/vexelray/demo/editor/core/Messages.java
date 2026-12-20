@@ -1,5 +1,6 @@
 package dev.vexelray.demo.editor.core;
 
+import dev.vexelray.gui.core.Addressed;
 import sibarum.atchung.Topic;
 
 import java.nio.file.Path;
@@ -625,7 +626,12 @@ public final class Messages {
      */
     public static final Topic<Mark> MARK_TOPIC = Topic.edge(Mark.class);
 
-    public record Mark(String field, String text, long version, String scope) {
+    public record Mark(String field, String text, long version, String scope) implements Addressed {
+        /** The field's address, {@code "main.buffer.<n>"}: what the marking flow keys its runs by. */
+        @Override
+        public String address() {
+            return field;
+        }
     }
 
     public static final Topic<Marked> MARKED_TOPIC = Topic.edge(Marked.class);
@@ -801,7 +807,12 @@ public final class Messages {
      */
     public static final Topic<Format> FORMAT_TOPIC = Topic.edge(Format.class);
 
-    public record Format(String field, String text, long version) {
+    public record Format(String field, String text, long version) implements Addressed {
+        /** The field's address, {@code "main.buffer.<n>"}: what the formatting flow keys its runs by. */
+        @Override
+        public String address() {
+            return field;
+        }
     }
 
     public static final Topic<Formatted> FORMATTED_TOPIC = Topic.edge(Formatted.class);

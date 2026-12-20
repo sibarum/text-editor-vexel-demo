@@ -246,6 +246,7 @@ and a reply out), and **recipes** (a part built once and handed to whoever takes
 | --- | --- |
 | `Recipes.java` | **what this module builds.** One `@Provides` method per part; `TextEditorAppWiring`, which builds them and the components and jobs in order, is generated while it compiles. A part's phase is the latest phase of anything it takes, so there is none to declare. |
 | `View.java` | **the view**, a `@View`: run on the GUI thread in each frame, hearing the editor, its jobs and the widgets as messages; the editor's messages shown (`AddTab` is a tab) and the person's gestures told (`Open`, `Close`, `Save`). It decides nothing. |
+| `Requests.java` | **the views' requests to the jobs, as flows** (runtime flows plan F5): each request worked by its job and the answer told to the view that asked, in one place. A document's colours and format are keyed by its field, so a newer request cuts only that document's older one. |
 | `Intent.java` | what a key chord asks of the view: the message the gesture was declared to send. |
 | `Ui.java` | the window. Holds no state; it shows what the view hands it. |
 | `Workspace.java`, `Buffer.java` | the tab bar and one `Buffer` per tab: a `TextField`, its spans, its save bookkeeping. |

@@ -120,7 +120,7 @@ final class Buffer implements AutoCloseable {
         // says whether this file is saved rather than whether the window is. Named, so its messages say which.
         // Multiline is also what gives it Ctrl+F. Whitespace dotted where it means something or hides a mistake:
         // indentation, what trails a line, runs of blanks; and a ¬ at each line's end.
-        this.field = new TextField(gui, "").name("buffer-" + id).history(new History()).multiline(true)
+        this.field = new TextField(gui, "").name("buffer." + id).history(new History()).multiline(true)
                 .lineNumbers(true).wordWrap(true).whitespace(Whitespace.BOUNDARY).lineEnds(true)
                 .readOnly(readOnly);
         field.node().width(Length.FILL).height(Length.FILL).font(scope != null ? Type.MONO : Type.UI)

@@ -493,8 +493,7 @@ final class View {
      * What can be run: the title bar's Run menu, declared again. Run… first, then each group of offers under a rule.
      * An answer about another folder or file than the last asked is stale, and left.
      */
-    @Subscribe
-    public void runsOffered(RunsOffered m) {
+    void runsOffered(RunsOffered m) {
         if (rowRun != null && m.folder().isEmpty() && m.file().equals(Optional.of(rowRun))) {
             rowRun(m);
         }
@@ -554,8 +553,7 @@ final class View {
 
     // ------------------------------------------------------------------ what the jobs answer
 
-    @Subscribe
-    public void listed(Listed m) {
+    void listed(Listed m) {
         if (m.tree().equals(nav.treeAddress())) {
             children.send(nav.children(m));
             inks.send(nav.inks(m));
@@ -582,8 +580,7 @@ final class View {
      * An index built, or why not: said on the status line if the person asked for it, and Symbols, if it is up, asks
      * again of it. Then the next one waiting is begun.
      */
-    @Subscribe
-    public void indexed(Indexed m) {
+    void indexed(Indexed m) {
         boolean asked = indexing != null && indexAsked.remove(indexing);
         indexing = null;
         if (m.problem().isEmpty()) {
@@ -690,8 +687,7 @@ final class View {
     }
 
     /** A new folder among the scratches: listed, selected, and named at once. */
-    @Subscribe
-    public void scratchFolderMade(ScratchFolderMade m) {
+    void scratchFolderMade(ScratchFolderMade m) {
         if (!m.problem().isEmpty()) {
             ui.status("Could not make a folder: " + m.problem(), true);
             return;
@@ -718,19 +714,17 @@ final class View {
     }
 
     /** Whether there is a scratch: Open offers the scratches' folder once there is. */
-    @Subscribe
-    public void scratchesFound(ScratchesFound m) {
+    void scratchesFound(ScratchesFound m) {
         nav.picker().scratchesThere(m.any());
     }
 
     /** A folder's picture: drawn if it is still the one wanted, and the next asked for if the pointer has moved on. */
-    @Subscribe
-    public void pictured(Pictured m) {
+    void pictured(Pictured m) {
         ask(ui.preview().landed(m));
     }
 
-    @Subscribe
-    public void marked(Marked m) {
+    /** A document's colours, told by the marking flow ({@link Requests#marking}). */
+    void marked(Marked m) {
         Buffer b = ws.byField(m.field());
         if (b != null) {
             b.marked(m);
@@ -738,8 +732,7 @@ final class View {
     }
 
     /** A document's problems: shown, the status line told if it is in front, and the next check sent if one is due. */
-    @Subscribe
-    public void checked(Checked m) {
+    void checked(Checked m) {
         Buffer b = ws.byField(m.field());
         if (b == null) {
             return;
@@ -769,8 +762,7 @@ final class View {
     }
 
     /** What Ctrl+Enter found: said on the status line, and acted on by its kind. */
-    @Subscribe
-    public void navigated(Navigated m) {
+    void navigated(Navigated m) {
         Buffer b = ws.byField(m.field());
         if (b != null) {
             m.to(new Navigation(b));
@@ -914,8 +906,7 @@ final class View {
      * What {@code FindSymbols} found, if it answers the last question: listed. No index yet while one is being built
      * says that, rather than offering to build another; Symbols asks again when it lands.
      */
-    @Subscribe
-    public void symbolsFound(SymbolsFound m) {
+    void symbolsFound(SymbolsFound m) {
         if (m.asked() != symbolsAsked) {
             return;
         }
@@ -962,8 +953,7 @@ final class View {
         ui.status(d.name() + ", " + Navigator.detail(d), false);
     }
 
-    @Subscribe
-    public void formatted(Formatted m) {
+    void formatted(Formatted m) {
         Buffer b = ws.byField(m.field());
         if (b != null) {
             b.formatted(m);
@@ -1334,8 +1324,7 @@ final class View {
      * Which Pontif files do not compile: their rows, and the folders above them, take the danger ink, and a change in
      * what is wrong is said on the status line. Then the next check, if one is waiting.
      */
-    @Subscribe
-    public void projectChecked(ProjectChecked m) {
+    void projectChecked(ProjectChecked m) {
         projectChecking = false;
         if (m.asked() == projectAsked) {
             nav.checked(m);
@@ -1367,8 +1356,7 @@ final class View {
     }
 
     /** What git says: every row listed so far takes its ink from it. An answer to an older question is left. */
-    @Subscribe
-    public void gitStatusRead(GitStatusRead m) {
+    void gitStatusRead(GitStatusRead m) {
         if (m.asked() != gitAsked) {
             return;
         }
@@ -1377,8 +1365,7 @@ final class View {
     }
 
     /** What a row's Open in came to ({@code HandOff}): said in the status line either way. */
-    @Subscribe
-    public void handedTo(HandedTo m) {
+    void handedTo(HandedTo m) {
         String name = Picker.label(m.path());
         ui.status(m.problem() == null ? "Opened " + name + " in " + m.app().title() : m.problem(), m.problem() != null);
     }

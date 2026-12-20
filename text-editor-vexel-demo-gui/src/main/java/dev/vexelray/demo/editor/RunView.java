@@ -64,8 +64,7 @@ public final class RunView {
     }
 
     /** What was typed, checked: run it and put the window away, or say why not. */
-    @Subscribe
-    public void checked(RunChecked m) {
+    void checked(RunChecked m) {
         if (m.offer().isEmpty()) {
             dialog.problem(m.problem());
             return;

@@ -125,7 +125,7 @@ class ViewTest {
         Messages.Tool mvn = new Messages.Tool(dir.resolve("maven"), "3.9.16", "Apache Maven");
         List<Messages.ToolsChosen> kept = new java.util.concurrent.CopyOnWriteArrayList<>();
         shell.bus().subscribe(Messages.TOOLS_CHOSEN_TOPIC, kept::add);
-        shell.bus().publish(Messages.TOOLS_FOUND_TOPIC, new Messages.ToolsFound(List.of(jdk), List.of(mvn),
+        wiring.welcomeView().tools(new Messages.ToolsFound(List.of(jdk), List.of(mvn),
                 java.util.Optional.empty(), java.util.Optional.of(mvn)));
         VexelApplication.frame(shell);
         var choice = wiring.welcome().javaSelect();
@@ -165,6 +165,15 @@ class ViewTest {
      * Run frames until {@code test} holds. The view hears only in a frame, and this thread runs them, so it is the GUI
      * thread here as the loop's is in the window: what the test reads of the view is read where the view writes it.
      */
+    /**
+     * Hear what the flow {@code Requests.<flow>} tells its view at {@code step}: a job's answer, as the view is handed it.
+     * A request's answer has no topic of its own (runtime flows plan F5), so the told step's is the place to hear it.
+     */
+    private <T> void told(String flow, String step, Class<T> type, Consumer<? super T> into) {
+        shell.bus().subscribe(dev.vexelray.runtime.flow.Flow.asked("dev.vexelray.demo.editor.Requests." + flow, step),
+                asked -> into.accept(type.cast(asked.request())));
+    }
+
     private void eventually(String what, BooleanSupplier test) throws InterruptedException {
         long until = System.nanoTime() + 10_000_000_000L;
         VexelApplication.frame(shell);
@@ -568,7 +577,7 @@ class ViewTest {
         eventually("a shown", () -> a.equals(nav.folder()));
 
         List<ScratchesFound> found = new CopyOnWriteArrayList<>();
-        shell.bus().subscribe(Messages.SCRATCHES_FOUND_TOPIC, found::add);
+        told("findingScratches", "scratchesFound", ScratchesFound.class, found::add);
         tell(Intent.Command.TOGGLE_OPEN);
         eventually("Open, and the scratches looked for", () -> nav.opened() && !found.isEmpty());
         VexelApplication.frame(shell);
@@ -844,7 +853,7 @@ class ViewTest {
 
     /** Show {@code root} and wait for the index showing it begins, which says nothing on the status line. */
     private Navigator shownAndIndexed(Path root, List<Indexed> indexed) throws InterruptedException {
-        shell.bus().subscribe(Messages.INDEXED_TOPIC, indexed::add);
+        told("indexing", "indexed", Indexed.class, indexed::add);
         shell.bus().publish(Messages.GO_TOPIC, new Go(root.toString()));
         Navigator nav = wiring.ui().navigator();
         eventually("the project shown", () -> root.equals(nav.folder()));
@@ -864,7 +873,7 @@ class ViewTest {
         Path greeter = greeterProject();
         Path root = dir.resolve("p").toAbsolutePath().normalize();
         List<Messages.SymbolsFound> found = new CopyOnWriteArrayList<>();
-        shell.bus().subscribe(Messages.SYMBOLS_FOUND_TOPIC, found::add);
+        told("findingSymbols", "symbolsFound", Messages.SymbolsFound.class, found::add);
         Navigator nav = shownAndIndexed(root, new CopyOnWriteArrayList<>());
 
         tell(Intent.Command.TOGGLE_SYMBOLS);
@@ -903,7 +912,7 @@ class ViewTest {
         assertTrue(said.stream().noneMatch(s -> s instanceof Status st && st.message().startsWith("Indexed")));
 
         List<Messages.SymbolsFound> found = new CopyOnWriteArrayList<>();
-        shell.bus().subscribe(Messages.SYMBOLS_FOUND_TOPIC, found::add);
+        told("findingSymbols", "symbolsFound", Messages.SymbolsFound.class, found::add);
         tell(Intent.Command.TOGGLE_SYMBOLS);
         shell.bus().publish(TextField.CHANGED, new TextField.Changed(nav.symbolFieldAddress(), "wave", 1));
         eventually("wave found", () -> !found.isEmpty() && "wave".equals(found.getLast().typed())
@@ -1256,7 +1265,7 @@ class ViewTest {
         List<TreeView.Inks> inked = new CopyOnWriteArrayList<>();
         List<Messages.ProjectChecked> checked = new CopyOnWriteArrayList<>();
         shell.bus().subscribe(TreeView.INKS, inked::add);
-        shell.bus().subscribe(Messages.PROJECT_CHECKED_TOPIC, checked::add);
+        told("checkingTheProject", "projectChecked", Messages.ProjectChecked.class, checked::add);
         shell.bus().publish(Messages.GO_TOPIC, new Go(root.toString()));
         Navigator nav = wiring.ui().navigator();
         eventually("the project shown and checked", () -> root.equals(nav.folder()) && !checked.isEmpty());

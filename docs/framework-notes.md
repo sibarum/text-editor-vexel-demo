@@ -159,6 +159,13 @@ Every editor feature that compiles, lints or indexes as you type will write thes
 coalesces per key (here the field), latest wins and at most one running, would be the component: `@Job(coalesce = ...)`
 or a request type that says so.
 
+**Half answered, 2026-12-20 (runtime flows plan F5).** A view's request to a job is a flow now (`Requests.java`), and
+a flow keyed by the field's address with `RESTART` is "latest wins, per key": a newer request about one document cuts
+the older run, and the older answer is never told. What it is not is "at most one running". The cut run's job still
+works to the end, since a job is not stopped part way. So checking keeps `Buffer`'s one in flight and stays `MANY`,
+and a run cut while the view waits on its answer would leave the view waiting. Colours and the formatted view, which
+nothing paces, are keyed `RESTART`.
+
 ## FN-13 · An underline is drawn in the text's colour, so a problem cannot be marked under coloured code 🔬
 
 A problem in code wants the usual mark: a red line under the token, the token keeping its own colour. `Span` has

@@ -60,8 +60,7 @@ public final class WelcomeView {
     }
 
     /** The Java runtimes and Mavens on this machine, and the ones chosen. */
-    @Subscribe
-    public void tools(ToolsFound m) {
+    void tools(ToolsFound m) {
         welcome.tools(m);
     }
 
@@ -74,8 +73,7 @@ public final class WelcomeView {
     }
 
     /** The choice kept, or why not. */
-    @Subscribe
-    public void kept(ToolsKept m) {
+    void kept(ToolsKept m) {
         welcome.kept(m.problem());
     }
 
