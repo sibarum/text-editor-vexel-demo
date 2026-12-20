@@ -136,7 +136,7 @@ import java.util.Set;
  */
 @Component
 @Hears({Go.class, Add.class, Open.class,
-        Created.class, ScratchMade.class, Relocated.class, Fronted.class, Edited.class, Save.class, Written.class,
+        ScratchMade.class, Relocated.class, Fronted.class, Edited.class, Save.class, Written.class,
         Answer.class, CloseRequested.class, OpenProject.class, WindowClosed.class,
         ReposFound.class, Scanned.class, WelcomeAsked.class, NewFileAsked.class, Picked.class})
 @Publishes({ShowFolder.class, PathRefused.class, AddTab.class, FrontTab.class, CloseTabs.class, Retitle.class, Moved.class,
@@ -400,7 +400,6 @@ public final class Editor {
         Step<State, Go> go = b.step("go", Editor::go);
         Step<State, Add> add = b.step("add", Editor::add);
         Step<State, Open> open = b.step("open", Editor::open);
-        Step<State, Created> created = b.step("created", Editor::created);
         Step<State, ScratchMade> scratchMade = b.step("scratchMade", Editor::scratchMade);
         Step<State, Relocated> relocated = b.step("relocated", Editor::relocated);
         Step<State, Fronted> fronted = b.step("fronted", Editor::fronted);
@@ -430,7 +429,6 @@ public final class Editor {
         b.on(Messages.GO_TOPIC, go)
                 .on(Messages.ADD_TOPIC, add)
                 .on(Messages.OPEN_TOPIC, open)
-                .on(Messages.CREATED_TOPIC, created)
                 .on(Messages.SCRATCH_MADE_TOPIC, scratchMade)
                 .on(Messages.RELOCATED_TOPIC, relocated)
                 .on(Messages.FRONTED_TOPIC, fronted)
@@ -825,8 +823,9 @@ public final class Editor {
 
     /**
      * What the path bar named into being: list the folder again, and open a file with the text its template gave it.
+     * {@code -gui}'s {@code EditorTrips} hands it here from each {@link Create} the editor sends (runtime flows plan F6).
      */
-    private static State created(State s, Created c, Out out) {
+    public static State created(State s, Created c, Out out) {
         String name = String.valueOf(c.path().getFileName());
         if (!c.problem().isEmpty()) {
             refusePath(out, "Could not create " + name + ": " + c.problem());

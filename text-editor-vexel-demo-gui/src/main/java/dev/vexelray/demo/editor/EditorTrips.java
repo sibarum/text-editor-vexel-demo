@@ -1,7 +1,10 @@
 package dev.vexelray.demo.editor;
 
+import dev.vexelray.demo.editor.core.CreateFile;
 import dev.vexelray.demo.editor.core.Editor;
 import dev.vexelray.demo.editor.core.Editor.State;
+import dev.vexelray.demo.editor.core.Messages.Create;
+import dev.vexelray.demo.editor.core.Messages.Created;
 import dev.vexelray.demo.editor.core.Messages.FileRead;
 import dev.vexelray.demo.editor.core.Messages.Find;
 import dev.vexelray.demo.editor.core.Messages.Found;
@@ -55,6 +58,17 @@ public final class EditorTrips {
         return Flow.on(Find.class)
                 .then(Find.class, Flow.work(FindPath.class)).forever()
                 .then(Found.class, Flow.step(State.class, Editor::found))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /**
+     * A path named into being: each {@link Create} the editor sends, for a path the path bar names or one found new, is
+     * CreateFile's to work, and the editor lists the folder again and opens a file made. Each is its own run.
+     */
+    static Flow create() {
+        return Flow.on(Create.class)
+                .then(Create.class, Flow.work(CreateFile.class)).forever()
+                .then(Created.class, Flow.step(State.class, Editor::created))
                 .retrigger(Retrigger.MANY);
     }
 
