@@ -3,6 +3,9 @@ package dev.vexelray.demo.editor;
 import dev.vexelray.demo.editor.core.Editor;
 import dev.vexelray.demo.editor.core.Editor.State;
 import dev.vexelray.demo.editor.core.Messages.FileRead;
+import dev.vexelray.demo.editor.core.Messages.Find;
+import dev.vexelray.demo.editor.core.Messages.Found;
+import dev.vexelray.demo.editor.core.FindPath;
 import dev.vexelray.demo.editor.core.FindProject;
 import dev.vexelray.demo.editor.core.Messages.ProjectFound;
 import dev.vexelray.demo.editor.core.Messages.ProjectWanted;
@@ -22,9 +25,9 @@ import dev.vexelray.runtime.api.Retrigger;
  * offload lane, and the editor acts on the answer on its ledger, with the rest of what it does. Nothing else hears the
  * answer, and the editor has no handler for it of its own: the flow hands it on.
  *
- * <p>Only the trips that are one request and one answer are here. Opening, finding and creating are not: each request
- * is sent by several of the editor's steps (a click, a found path, the restored session asking one file at a time),
- * and one answer leads to the next request, so they stay the editor's own steps on the jobs' topics.
+ * <p>A trip asked for by one thing starts on that (the view's reveal, the main window opening). One whose request
+ * several of the editor's steps send (a click, a found path, the restored session asking one file at a time) starts
+ * on the request itself, so whichever step sent it, the answer comes back to the editor's step for it.
  */
 @Flows
 public final class EditorTrips {
@@ -40,6 +43,18 @@ public final class EditorTrips {
         return Flow.on(Read.class)
                 .then(Read.class, Flow.work(ReadFile.class)).forever()
                 .then(FileRead.class, Flow.step(State.class, Editor::fileRead))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /**
+     * A path looked at: each {@link Find} the editor sends, for the path bar, the folder chosen in Welcome or the one the
+     * session brings back, is FindPath's to work, and what is there is the editor's to act on for whoever asked. Each
+     * is its own run.
+     */
+    static Flow find() {
+        return Flow.on(Find.class)
+                .then(Find.class, Flow.work(FindPath.class)).forever()
+                .then(Found.class, Flow.step(State.class, Editor::found))
                 .retrigger(Retrigger.MANY);
     }
 

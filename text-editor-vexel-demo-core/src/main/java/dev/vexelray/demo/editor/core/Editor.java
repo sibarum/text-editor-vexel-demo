@@ -135,7 +135,7 @@ import java.util.Set;
  * thing without a window.
  */
 @Component
-@Hears({Go.class, Add.class, Open.class, Found.class,
+@Hears({Go.class, Add.class, Open.class,
         Created.class, ScratchMade.class, Relocated.class, Fronted.class, Edited.class, Save.class, Written.class,
         Answer.class, CloseRequested.class, OpenProject.class, WindowClosed.class,
         ReposFound.class, Scanned.class, WelcomeAsked.class, NewFileAsked.class, Picked.class})
@@ -400,7 +400,6 @@ public final class Editor {
         Step<State, Go> go = b.step("go", Editor::go);
         Step<State, Add> add = b.step("add", Editor::add);
         Step<State, Open> open = b.step("open", Editor::open);
-        Step<State, Found> found = b.step("found", Editor::found);
         Step<State, Created> created = b.step("created", Editor::created);
         Step<State, ScratchMade> scratchMade = b.step("scratchMade", Editor::scratchMade);
         Step<State, Relocated> relocated = b.step("relocated", Editor::relocated);
@@ -431,7 +430,6 @@ public final class Editor {
         b.on(Messages.GO_TOPIC, go)
                 .on(Messages.ADD_TOPIC, add)
                 .on(Messages.OPEN_TOPIC, open)
-                .on(Messages.FOUND_TOPIC, found)
                 .on(Messages.CREATED_TOPIC, created)
                 .on(Messages.SCRATCH_MADE_TOPIC, scratchMade)
                 .on(Messages.RELOCATED_TOPIC, relocated)
@@ -786,8 +784,11 @@ public final class Editor {
         return restoring ? next(next, out) : next;
     }
 
-    /** What {@link FindPath} found at a path, acted on for whoever asked. */
-    private static State found(State s, Found f, Out out) {
+    /**
+     * What {@link FindPath} found at a path, acted on for whoever asked. {@code -gui}'s {@code EditorTrips} hands it here
+     * from each {@link Find} the editor sends (runtime flows plan F6).
+     */
+    public static State found(State s, Found f, Out out) {
         if (f.why() == Why.RESTORE_FOLDER) {
             Path shown = f.kind() == Kind.FOLDER ? f.path() : s.started().orElse(f.path());
             return next(showFolder(s, shown, out), out);

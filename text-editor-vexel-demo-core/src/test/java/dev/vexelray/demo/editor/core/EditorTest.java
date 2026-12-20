@@ -156,6 +156,7 @@ class EditorTest {
         Step<Editor.State, ProjectFound> projectFound = b.step("reveal.projectFound", Editor::projectFound);
         Step<Editor.State, Recalled> recalled = b.step("recall.recalled", Editor::recalled);
         Step<Editor.State, FileRead> fileRead = b.step("open.fileRead", Editor::fileRead);
+        Step<Editor.State, Found> found = b.step("find.found", Editor::found);
 
         Editor built = new Editor(tick.inbox("editor"), b);
         Ledger<Editor.State> ledger = b.built();
@@ -197,12 +198,16 @@ class EditorTest {
                 .then(ProjectFound.class, Flow.mutate(ledger, projectFound))
                 .retrigger(Retrigger.RESTART)
                 .build(tick.inbox("reveal"), bus, jobs::add);
-        // The trips that start on the editor's own request (open): the test tells the job's answer, as the job would give
+        // The trips that start on the editor's own request (open, find): the test tells the job's answer, as the job would give
         // it, whether or not the editor asked, and it goes to the step the trip's flow hands it to.
         Flow.on("open", Messages.FILE_READ_TOPIC)
                 .then(FileRead.class, Flow.mutate(ledger, fileRead))
                 .retrigger(Retrigger.MANY)
                 .build(tick.inbox("open"), bus);
+        Flow.on("find", Messages.FOUND_TOPIC)
+                .then(Found.class, Flow.mutate(ledger, found))
+                .retrigger(Retrigger.MANY)
+                .build(tick.inbox("find"), bus);
         return built;
     }
 
