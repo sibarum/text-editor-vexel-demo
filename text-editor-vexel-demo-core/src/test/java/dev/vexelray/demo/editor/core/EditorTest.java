@@ -149,6 +149,13 @@ class EditorTest {
         Step<Editor.State, Editor.Stop> stop = b.step("closeTabs.stop", Editor::stop);
         Step<Editor.State, Editor.Ready> finish = b.step("closeTabs.finish", Editor::finish);
         Step<Editor.State, TimedOut> late = b.step("closeTabs.late", Editor::late);
+        Step<Editor.State, CloseRequested> quitAsked = b.step("quitting.quitAsked", Editor::quitAsked);
+        Step<Editor.State, Editor.Unsaved> quitAsk = b.step("quitting.ask", Editor::ask);
+        Step<Editor.State, Editor.Confirmed> quitSave = b.step("quitting.saveThem", Editor::saveThem);
+        Step<Editor.State, Editor.Declined> quitDiscard = b.step("quitting.discard", Editor::discard);
+        Step<Editor.State, Editor.Stop> quitStop = b.step("quitting.stop", Editor::stop);
+        Step<Editor.State, Editor.Ready> quitFinish = b.step("quitting.finish", Editor::finish);
+        Step<Editor.State, TimedOut> quitLate = b.step("quitting.late", Editor::late);
         Step<Editor.State, RunThis> runAsked = b.step("run.runAsked", Editor::runAsked);
         Step<Editor.State, Editor.Ready> launch = b.step("run.launch", Editor::launch);
         Step<Editor.State, Editor.Failed> notRun = b.step("run.notRun", Editor::notRun);
@@ -172,6 +179,18 @@ class EditorTest {
                 .or(TimedOut.class, Flow.mutate(ledger, late))
                 .retrigger(Retrigger.MANY)
                 .build(tick.inbox("closeTabs"), bus);
+        // The framework asks the quit by its address; this test's requests are addressed to no one, as a test's are.
+        Flow.on("quitting", CloseRequested.TOPIC)
+                .then(CloseRequested.class, Flow.mutate(ledger, quitAsked))
+                .then(Editor.Unsaved.class, Flow.mutate(ledger, quitAsk))
+                .then(Editor.Confirmed.class, Flow.mutate(ledger, quitSave))
+                .or(Editor.Declined.class, Flow.mutate(ledger, quitDiscard))
+                .or(Editor.Cancelled.class, Flow.mutate(ledger, quitStop))
+                .then(Editor.Ready.class, Flow.mutate(ledger, quitFinish))
+                .or(Editor.Failed.class, Flow.mutate(ledger, quitStop))
+                .or(TimedOut.class, Flow.mutate(ledger, quitLate))
+                .retrigger(Retrigger.MANY)
+                .build(tick.inbox("quitting"), bus);
         Flow.on("run", Messages.RUN_THIS_TOPIC)
                 .then(RunThis.class, Flow.mutate(ledger, runAsked))
                 .then(Editor.Ready.class, Flow.mutate(ledger, launch))
@@ -627,7 +646,7 @@ class EditorTest {
         assertEquals(java.util.Set.of(file("s.md")), editor.state().fresh(), "still fresh");
     }
 
-    // ------------------------------------------------------------------ quitting: the same chain, another way in
+    // ------------------------------------------------------------------ quitting: the same run, another way in
 
     @Test
     void quittingWithNothingUnsavedProceedsWithoutAsking() {

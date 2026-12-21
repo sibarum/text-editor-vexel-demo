@@ -105,10 +105,9 @@ import java.util.Set;
  * <h2>Closing is a flow</h2>
  *
  * <p>Closing tabs and quitting ask the same question and wait on the same saves, so they are one line of steps with two
- * ways in. {@code -gui}'s {@code Closings} writes closing tabs as a flow (runtime flows plan F6), whose steps are this
- * editor's and run on its ledger, one at a time with the rest; quitting is a {@link Chain} of the same steps that the
- * constructor builds, since the framework asks a part, by its name, before a window closes, and a flow is no part. The
- * first step decides whether anything is unsaved, the next asks, the person's answer picks a branch (save, discard,
+ * ways in. {@code -gui}'s {@code Closings} writes both as flows (runtime flows plan F6), whose steps are this editor's
+ * and run on its ledger, one at a time with the rest. The framework asks the quit flow before a window closes by the
+ * address it starts on, as it asks a part by its name. The first step decides whether anything is unsaved, the next asks, the person's answer picks a branch (save, discard,
  * cancel), and the last closes the tabs or answers the close gate. Read top to bottom, it is the whole of what a close
  * does, with every step it takes named. Running is a flow of {@code Closings} too, which saves first and asks nothing.
  * Each run has one id, which is the question's number and what a trace groups its steps by. A step that waits (on the
@@ -137,7 +136,7 @@ import java.util.Set;
 @Component
 @Hears({Go.class, Add.class, Open.class,
         ScratchMade.class, Relocated.class, Fronted.class, Edited.class, Save.class, Written.class,
-        Answer.class, CloseRequested.class, OpenProject.class, WindowClosed.class,
+        Answer.class, OpenProject.class, WindowClosed.class,
         ReposFound.class, Scanned.class, WelcomeAsked.class, NewFileAsked.class, Picked.class})
 @Publishes({ShowFolder.class, PathRefused.class, AddTab.class, FrontTab.class, CloseTabs.class, Retitle.class, Moved.class,
         Caption.class, Status.class, Ask.class, Flush.class, SaveFailed.class, CloseAnswer.class,
@@ -415,17 +414,6 @@ public final class Editor {
         Step<State, NewFileAsked> newFileAsked = b.step("newFileAsked", Editor::newFileAsked);
         Step<State, Picked> picked = b.step("picked", Editor::picked);
 
-        // Quitting stays a chain of the editor's: the framework asks a part that hears CloseRequested, by its name,
-        // before a window closes, and a flow is no such part (runtime flows plan F6). Closing tabs is a flow, and its
-        // steps after the first are these, declared on the builder for it.
-        Step<State, CloseRequested> quitAsked = b.step("quitAsked", Editor::quitAsked);
-        Step<State, Unsaved> ask = b.step("ask", Editor::ask);
-        Step<State, Confirmed> saveThem = b.step("saveThem", Editor::saveThem);
-        Step<State, Declined> discard = b.step("discard", Editor::discard);
-        Step<State, Ready> finish = b.step("finish", Editor::finish);
-        Step<State, Stop> stop = b.step("stop", Editor::stop);
-        Step<State, TimedOut> late = b.step("late", Editor::late);
-
         b.on(Messages.GO_TOPIC, go)
                 .on(Messages.ADD_TOPIC, add)
                 .on(Messages.OPEN_TOPIC, open)
@@ -444,16 +432,6 @@ public final class Editor {
                 .on(Messages.NEW_FILE_ASKED_TOPIC, newFileAsked)
                 .on(Picked.TOPIC, picked);
         ledger = b.build(inbox, "editor", CAPACITY);
-
-        Chain.start("quit", ledger, quitAsked).on(CloseRequested.TOPIC)
-                .then(Unsaved.class, ledger, ask)
-                .then(Confirmed.class, ledger, saveThem)
-                .or(Declined.class, ledger, discard)
-                .or(Cancelled.class, ledger, stop)
-                .then(Ready.class, ledger, finish)
-                .or(Failed.class, ledger, stop)
-                .or(TimedOut.class, ledger, late)
-                .build();
     }
 
     /** The editor's state, as last committed: for reading, from any thread. */
@@ -1089,7 +1067,7 @@ public final class Editor {
         return s;
     }
 
-    // ------------------------------------------------------------------ closing and quitting: the chain's steps
+    // ------------------------------------------------------------------ closing and quitting: the flows' steps
 
     /** Close these tabs: at once if none is unsaved, else ask. */
     public static State closeAsked(State s, Close close, Out out) {
@@ -1114,7 +1092,7 @@ public final class Editor {
 
     /**
      * The framework's question before a window closes: let it, or keep it. The window is still open and drawing while
-     * it is unanswered, and every way through the chain answers exactly once. Only the main window's close is a quit;
+     * it is unanswered, and every way through the flow answers exactly once. Only the main window's close is a quit;
      * any other (the framework's About) holds nothing of the editor's, so it closes at once.
      */
     public static State quitAsked(State s, CloseRequested quit, Out out) {
@@ -1198,7 +1176,7 @@ public final class Editor {
     }
 
     /**
-     * The saves did not all land within the chain's bound (the tick's default: writing a file takes far less, so this
+     * The saves did not all land within the flow's bound (the tick's default: writing a file takes far less, so this
      * means the disk is stuck): stop as a failed save does, and say so. A write that lands later says it was saved and
      * finds no closing waiting on it.
      */
