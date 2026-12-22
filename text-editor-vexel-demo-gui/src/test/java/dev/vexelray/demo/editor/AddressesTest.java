@@ -14,7 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Every address a flow starts on is one a widget answers to. A flow names its widget by a string, so a widget renamed,
- * or an address mistyped, would be a control that does nothing and says nothing.
+ * or an address mistyped, would be a control that does nothing. The framework knows both halves
+ * ({@code Frames.unanswered}); a family, {@code "main.buffer.*"}, it leaves alone, since having none is ordinary.
  */
 class AddressesTest {
 
@@ -39,37 +40,17 @@ class AddressesTest {
         System.clearProperty(HOME);
     }
 
+    /** Open's tree is made for the folder it starts at, so Open is opened first. */
     @Test
-    void theMainWindow() {
-        Navigator nav = wiring.ui().navigator();
-        assertEquals(List.of(NavigatorFlows.PATH, NavigatorFlows.CRUMBS, NavigatorFlows.EDIT_PATH, NavigatorFlows.FILES,
-                        NavigatorFlows.SCRATCHES, NavigatorFlows.NEW_SCRATCH, NavigatorFlows.RENAME,
-                        NavigatorFlows.SYMBOLS, NavigatorFlows.SYMBOL_LIST, NavigatorFlows.INDEX),
-                List.of(nav.pathAddress(), nav.crumbsAddress(), nav.editAddress(), nav.treeAddress(),
-                        nav.scratchAddress(), nav.newScratchAddress(), nav.renameAddress(),
-                        nav.symbolFieldAddress(), nav.symbolListAddress(), nav.indexButtonAddress()));
-        assertEquals(DocumentFlows.TABS, wiring.ui().workspace().address());
+    void everyFlowStartsOnAWidget() {
+        wiring.ui().navigator().picker().startAt(dir, null);
+        assertEquals(List.of(), VexelApplication.frames(shell).unanswered());
+    }
+
+    @Test
+    void theFamilies() {
         assertEquals(DocumentFlows.BUFFERS.replace("*", "7"),
                 wiring.ui().workspace().add(7, dir.resolve("a.txt"), "", true).address());
-    }
-
-    /** Open makes its tree anew for each folder it starts at, and each answers to the same name. */
-    @Test
-    void open() {
-        Picker picker = wiring.ui().navigator().picker();
-        assertEquals(OpenFlows.RECENT, picker.recentAddress());
-        for (int i = 0; i < 2; i++) {
-            picker.startAt(dir, null);
-            assertEquals(OpenFlows.TREE, picker.treeAddress());
-        }
-    }
-
-    @Test
-    void theOtherWindows() {
-        assertEquals(ConsoleFlows.TABS, wiring.console().address());
         assertEquals(ConsoleFlows.TERMINALS.replace("*", "3"), wiring.console().entry(3).screen.address());
-        assertEquals(List.of(RunFlows.GO, RunFlows.COMMAND, RunFlows.DIR), wiring.runDialog().addresses());
-        assertEquals(List.of(WelcomeFlows.RECENT, WelcomeFlows.REPOS, WelcomeFlows.JAVA, WelcomeFlows.MAVEN,
-                WelcomeFlows.LOOK_AGAIN, WelcomeFlows.NEW_FILE), wiring.welcome().addresses());
     }
 }

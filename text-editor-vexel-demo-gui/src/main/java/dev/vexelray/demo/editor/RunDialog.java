@@ -101,11 +101,6 @@ final class RunDialog {
         return gui;
     }
 
-    /** What each control that runs answers to, in the order {@link RunFlows} names them: for a test. */
-    List<String> addresses() {
-        return List.of(go.address(), command.address(), dir.address());
-    }
-
     /** What the fields say now, to be checked and run. */
     RunTyped typed() {
         return new RunTyped(command.text(), dir.text(), environment.text(), path.text());

@@ -17,8 +17,8 @@ changing anything, and `Messages.java` before adding a part.
   stop and say so rather than reaching around it with a shared object or a callback.
 - **What the person does with a widget is a flow**, never a `@Subscribe` in a view (the processor says so if you write
   one): `DocumentFlows`, `NavigatorFlows`, `OpenFlows`, `ConsoleFlows`, `RunFlows`, `WelcomeFlows`. It starts on the
-  widget's address, a string, so add the new one to `AddressesTest`: a wrong address is a control that silently does
-  nothing. A view's `@Subscribe` is for what the editor and the framework say.
+  widget's address, a string: `AddressesTest` fails on one no widget has, and the log says so at startup. A widget made
+  only when something opens (Open's tree) is opened in that test first; a family (`main.buffer.*`) is held there by hand. A view's `@Subscribe` is for what the editor and the framework say.
 - **Disk and anything else slow is a `@Job`**: a request on a topic, a reply on another, run on the offload lane. What
   can go wrong is a field of the reply, never a throw. A view's own request to a job is a flow in `-gui`'s `Requests.java`
   (or part of the widget's own flow, when only that widget makes it):

@@ -277,15 +277,14 @@ What the framework could do: while a menu is open it is the innermost thing the 
 (and its walking keys) should outrank every claim under it, for instance a `MODAL`-like scope above `FOCUSED` that only
 an open popup takes, or the menu taking focus while open and handing it back as it closes.
 
-## FN-21 · A flow on an address no widget answers to says nothing 🔬
+## FN-21 · A flow on an address no widget answers to says nothing 🔬 (fixed 2026-12-22)
 
 Found porting the views' widget handlers to flows (flows-first P6, 2026-12-22). A `@Subscribe` compared
 `m.button().equals(nav.editAddress())`, so a renamed widget kept working. A flow starts on a constant,
-`Flow.on(Button.Pressed.class, "main.edit-path")`, and nothing checks that a widget has that name: rename one, or
-mistype an address, and it compiles, starts, and the control does nothing. That is the costliest kind of failure here,
-a plausible window. `AddressesTest` holds all 25 addresses to the widgets they name, by hand, and the calculator's
-`PlotExplorer.answersTo` throws at construction for the same reason.
+`Flow.on(Button.Pressed.class, "main.edit-path")`, and nothing checked that a widget has that name: rename one, or
+mistype an address, and it compiled, started, and the control did nothing.
 
-What the framework could do: once the tree is built, compare the addresses its flows start on with the names its trees
-hold, and say which has no widget. A widget made later (a document's field, Open's tree) is why it can only say so,
-not refuse; a family (`main.buffer.*`) and a widget not made yet would need a way to be told apart from a mistake.
+**Fixed the same day.** Once every part is built the framework compares the two. An address in no window is a warning,
+since every window is declared by then; one whose widget is not there yet is one `INFO` line a window, with the names
+there are, because it may still be made (Open's tree is, on first opening, so this editor's log always has that line). A
+test asks with `Frames.unanswered()`, which is all of `AddressesTest` but the two families.

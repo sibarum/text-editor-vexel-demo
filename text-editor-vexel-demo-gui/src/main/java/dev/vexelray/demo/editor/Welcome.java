@@ -209,12 +209,6 @@ final class Welcome {
         return repos.address();
     }
 
-    /** What each control answers to, in the order {@link WelcomeFlows} names them: for a test. */
-    List<String> addresses() {
-        return List.of(list.address(), repos.address(), java.address(), maven.address(), lookAgain.address(),
-                newFile.address());
-    }
-
     /** This window's tree: for a test. */
     Gui gui() {
         return gui;
