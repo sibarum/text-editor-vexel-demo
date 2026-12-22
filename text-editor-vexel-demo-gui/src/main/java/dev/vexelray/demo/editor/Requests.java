@@ -6,10 +6,7 @@ import dev.vexelray.demo.editor.core.CheckText;
 import dev.vexelray.demo.editor.core.FindRuns;
 import dev.vexelray.demo.editor.core.FindScratches;
 import dev.vexelray.demo.editor.core.FindSymbols;
-import dev.vexelray.demo.editor.core.FindTools;
 import dev.vexelray.demo.editor.core.FormatText;
-import dev.vexelray.demo.editor.core.KeepTools;
-import dev.vexelray.demo.editor.core.ListFolder;
 import dev.vexelray.demo.editor.core.MakeScratchFolder;
 import dev.vexelray.demo.editor.core.MarkText;
 import dev.vexelray.demo.editor.core.Messages.Check;
@@ -22,8 +19,6 @@ import dev.vexelray.demo.editor.core.Messages.HandTo;
 import dev.vexelray.demo.editor.core.Messages.HandedTo;
 import dev.vexelray.demo.editor.core.Messages.IndexWanted;
 import dev.vexelray.demo.editor.core.Messages.Indexed;
-import dev.vexelray.demo.editor.core.Messages.Listed;
-import dev.vexelray.demo.editor.core.Messages.Listing;
 import dev.vexelray.demo.editor.core.Messages.Mark;
 import dev.vexelray.demo.editor.core.Messages.Marked;
 import dev.vexelray.demo.editor.core.Messages.Navigate;
@@ -32,8 +27,6 @@ import dev.vexelray.demo.editor.core.Messages.Picture;
 import dev.vexelray.demo.editor.core.Messages.Pictured;
 import dev.vexelray.demo.editor.core.Messages.ProjectCheckWanted;
 import dev.vexelray.demo.editor.core.Messages.ProjectChecked;
-import dev.vexelray.demo.editor.core.Messages.RunChecked;
-import dev.vexelray.demo.editor.core.Messages.RunTyped;
 import dev.vexelray.demo.editor.core.Messages.RunsOffered;
 import dev.vexelray.demo.editor.core.Messages.RunsWanted;
 import dev.vexelray.demo.editor.core.Messages.ScratchFolderMade;
@@ -42,14 +35,9 @@ import dev.vexelray.demo.editor.core.Messages.ScratchesFound;
 import dev.vexelray.demo.editor.core.Messages.ScratchesWanted;
 import dev.vexelray.demo.editor.core.Messages.SymbolsFound;
 import dev.vexelray.demo.editor.core.Messages.SymbolsWanted;
-import dev.vexelray.demo.editor.core.Messages.ToolsChosen;
-import dev.vexelray.demo.editor.core.Messages.ToolsFound;
-import dev.vexelray.demo.editor.core.Messages.ToolsKept;
-import dev.vexelray.demo.editor.core.Messages.ToolsWanted;
 import dev.vexelray.demo.editor.core.NavigateText;
 import dev.vexelray.demo.editor.core.ReadGitStatus;
 import dev.vexelray.demo.editor.core.SurveyFolder;
-import dev.vexelray.demo.editor.core.TypeRun;
 import dev.vexelray.runtime.api.Flow;
 import dev.vexelray.runtime.api.Flows;
 import dev.vexelray.runtime.api.Retrigger;
@@ -57,7 +45,8 @@ import dev.vexelray.runtime.api.Retrigger;
 /**
  * The views' requests to the jobs, each a flow (runtime flows plan F5): a view sends a request, a job works it on the
  * offload lane, and the answer is told to the view that asked, on the GUI thread. Nobody routes the answer: the flow
- * hands it on, so no view has a mailbox for it and nothing else can hear it.
+ * hands it on, so no view has a mailbox for it and nothing else can hear it. A request only one widget makes is part of
+ * that widget's own flow instead (a folder's listing in {@link NavigatorFlows}, Welcome's tools, Run…'s check).
  *
  * <p>How a flow takes a request while an older one is out:
  * <ul>
@@ -66,7 +55,7 @@ import dev.vexelray.runtime.api.Retrigger;
  *   keyed by the document's field ({@code "main.buffer.<n>"}), so one document's newer request cuts only its own.</li>
  *   <li>{@link Retrigger#MANY} everywhere else: every request is answered, as before. Some views pace themselves
  *   (a check, a picture, the project check and the index are each asked again only when the last is answered), and
- *   cutting a run would leave one waiting forever; others want every answer (a folder's listing, each hand-off).</li>
+ *   cutting a run would leave one waiting forever; others want every answer (each hand-off).</li>
  * </ul>
  *
  * <p>A view still checks that an answer is about what it shows (a document's {@code version}, the git and symbol
@@ -111,13 +100,6 @@ final class Requests {
     }
 
     // ------------------------------------------------------------------ the navigator and its folder
-
-    /** A folder's children, in whichever tree asked: {@link ListFolder}. Every folder opened is listed. */
-    static Flow listing() {
-        return Flow.on(Listing.class).retrigger(Retrigger.MANY)
-                .then(Listing.class, Flow.work(ListFolder.class)).forever()
-                .then(Listed.class, Flow.tell(View.class, Requests::listed));
-    }
 
     /** A folder's picture for the preview: {@link SurveyFolder}. The preview asks again only when one has landed. */
     static Flow picturing() {
@@ -184,29 +166,6 @@ final class Requests {
                 .then(ScratchFolderMade.class, Flow.tell(View.class, Requests::scratchFolderMade));
     }
 
-    // ------------------------------------------------------------------ Welcome and the Run dialog
-
-    /** The Java runtimes and Mavens installed: {@link FindTools}, for Welcome's Run with. */
-    static Flow findingTools() {
-        return Flow.on(ToolsWanted.class).retrigger(Retrigger.MANY)
-                .then(ToolsWanted.class, Flow.work(FindTools.class)).forever()
-                .then(ToolsFound.class, Flow.tell(WelcomeView.class, Requests::tools));
-    }
-
-    /** The tools chosen on Welcome, kept: {@link KeepTools}. */
-    static Flow keepingTools() {
-        return Flow.on(ToolsChosen.class).retrigger(Retrigger.MANY)
-                .then(ToolsChosen.class, Flow.work(KeepTools.class)).forever()
-                .then(ToolsKept.class, Flow.tell(WelcomeView.class, Requests::kept));
-    }
-
-    /** A command typed in the Run dialog, checked: {@link TypeRun}, then run or its problem shown. */
-    static Flow typingARun() {
-        return Flow.on(RunTyped.class).retrigger(Retrigger.MANY)
-                .then(RunTyped.class, Flow.work(TypeRun.class)).forever()
-                .then(RunChecked.class, Flow.tell(RunView.class, Requests::runChecked));
-    }
-
     // ------------------------------------------------------------------ told: each a view's own handler
 
     static void marked(View view, Marked m) {
@@ -223,10 +182,6 @@ final class Requests {
 
     static void navigated(View view, Navigated m) {
         view.navigated(m);
-    }
-
-    static void listed(View view, Listed m) {
-        view.listed(m);
     }
 
     static void pictured(View view, Pictured m) {
@@ -263,17 +218,5 @@ final class Requests {
 
     static void scratchFolderMade(View view, ScratchFolderMade m) {
         view.scratchFolderMade(m);
-    }
-
-    static void tools(WelcomeView view, ToolsFound m) {
-        view.tools(m);
-    }
-
-    static void kept(WelcomeView view, ToolsKept m) {
-        view.kept(m);
-    }
-
-    static void runChecked(RunView view, RunChecked m) {
-        view.checked(m);
     }
 }

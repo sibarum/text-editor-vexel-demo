@@ -9,26 +9,22 @@ import dev.vexelray.framework.core.WindowCommand;
 import dev.vexelray.framework.core.WindowOpened;
 import dev.vexelray.gui.core.input.ClaimScope;
 import dev.vexelray.gui.core.input.Shortcut;
-import dev.vexelray.gui.widget.Button;
-import dev.vexelray.gui.widget.TextField;
 import sibarum.atchung.Sender;
 import sibarum.tactroller.api.Key;
 
 /**
- * Run…'s view: Run (the button, or Enter in the command or the folder) sends what was typed to be checked; a good
+ * Run…'s view: Run (the button, or Enter in the command or the folder) has what was typed checked ({@link RunFlows}); a good
  * answer is run, as a line of the Run menu is, and the window goes; a problem stays in the window. Escape closes it.
  */
 @dev.vexelray.runtime.api.View
 public final class RunView {
 
     private final RunDialog dialog;
-    private final Sender<RunTyped> typed;
     private final Sender<RunThis> run;
     private final Sender<WindowCommand> windows;
 
-    public RunView(RunDialog dialog, Sender<RunTyped> typed, Sender<RunThis> run, Sender<WindowCommand> windows) {
+    public RunView(RunDialog dialog, Sender<RunThis> run, Sender<WindowCommand> windows) {
         this.dialog = dialog;
-        this.typed = typed;
         this.run = run;
         this.windows = windows;
         // Escape closes it while it is up: a claim of the dialog's own, not a command the person rebinds.
@@ -44,23 +40,10 @@ public final class RunView {
         }
     }
 
-    @Subscribe
-    public void pressed(Button.Pressed m) {
-        if (dialog.runs(m.button())) {
-            go();
-        }
-    }
-
-    @Subscribe
-    public void submitted(TextField.Submitted m) {
-        if (dialog.runs(m.field())) {
-            go();
-        }
-    }
-
-    private void go() {
+    /** Run was asked for: the last problem goes, and what the fields say is what is checked. */
+    RunTyped typed() {
         dialog.problem("");
-        typed.send(dialog.typed());
+        return dialog.typed();
     }
 
     /** What was typed, checked: run it and put the window away, or say why not. */

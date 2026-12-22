@@ -15,8 +15,13 @@ changing anything, and `Messages.java` before adding a part.
   never holds another part across lanes (the processor refuses it), so a new feature is a message, a mailbox
   (`@Subscribe`) where it arrives, and a `@Publishes` where it is sent. If message passing is awkward for something,
   stop and say so rather than reaching around it with a shared object or a callback.
+- **What the person does with a widget is a flow**, never a `@Subscribe` in a view (the processor says so if you write
+  one): `DocumentFlows`, `NavigatorFlows`, `OpenFlows`, `ConsoleFlows`, `RunFlows`, `WelcomeFlows`. It starts on the
+  widget's address, a string, so add the new one to `AddressesTest`: a wrong address is a control that silently does
+  nothing. A view's `@Subscribe` is for what the editor and the framework say.
 - **Disk and anything else slow is a `@Job`**: a request on a topic, a reply on another, run on the offload lane. What
-  can go wrong is a field of the reply, never a throw. A view's own request to a job is a flow in `-gui`'s `Requests.java`:
+  can go wrong is a field of the reply, never a throw. A view's own request to a job is a flow in `-gui`'s `Requests.java`
+  (or part of the widget's own flow, when only that widget makes it):
   the request, worked by the job, told to the view. The view keeps no mailbox for the answer, and nothing else hears it.
   A new one is a flow there, with a retrigger policy that matches what the view waits for (its javadoc says which).
   The editor's own round trips are flows in `EditorTrips.java`, its close-tabs and run chains in `Closings.java`: each

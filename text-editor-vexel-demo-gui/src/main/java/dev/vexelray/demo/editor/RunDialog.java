@@ -15,6 +15,7 @@ import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.TextField;
 
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * Run…: a window for a command of the person's own. The command, the folder it runs in, environment variables one
@@ -100,9 +101,9 @@ final class RunDialog {
         return gui;
     }
 
-    /** Whether {@code address} is a field whose Enter runs, or the Run button. */
-    boolean runs(String address) {
-        return address.equals(command.address()) || address.equals(dir.address()) || address.equals(go.address());
+    /** What each control that runs answers to, in the order {@link RunFlows} names them: for a test. */
+    List<String> addresses() {
+        return List.of(go.address(), command.address(), dir.address());
     }
 
     /** What the fields say now, to be checked and run. */

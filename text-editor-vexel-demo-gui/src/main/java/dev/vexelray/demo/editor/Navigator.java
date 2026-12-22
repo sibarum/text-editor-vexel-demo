@@ -780,6 +780,11 @@ final class Navigator {
         return symbolField.address();
     }
 
+    /** Symbols' field, to type in: for a test. */
+    TextField symbolField() {
+        return symbolField;
+    }
+
     Node symbolFieldNode() {
         return symbolField.node();
     }

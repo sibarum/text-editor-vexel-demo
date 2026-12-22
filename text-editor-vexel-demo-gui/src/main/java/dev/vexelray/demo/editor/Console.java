@@ -145,7 +145,7 @@ final class Console {
         }
         // Always as if a Windows pseudoconsole were behind it: whether one is, is the pty platform's to know and it does
         // not say (framework-notes FN-7). Elsewhere the cost is a fit that stops a row short now and then.
-        TerminalScreen screen = new TerminalScreen(gui, glyphs, Type.MONO, FONT_PX).name("run-" + run)
+        TerminalScreen screen = new TerminalScreen(gui, glyphs, Type.MONO, FONT_PX).name("run." + run)
                 .colors(Look.TERMINAL).pseudoconsole();
         e = new Entry(run, screen);
         tabs.add("Run " + run, screen.node());

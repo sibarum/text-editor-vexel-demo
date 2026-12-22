@@ -10,7 +10,6 @@ import dev.vexelray.demo.editor.core.Messages.StopRun;
 import dev.vexelray.demo.editor.core.Messages.Typed;
 import dev.vexelray.runtime.api.Subscribe;
 import dev.vexelray.framework.core.WindowCommand;
-import dev.vexelray.gui.widget.Tabs;
 import sibarum.atchung.Sender;
 
 /**
@@ -61,8 +60,7 @@ public final class ConsoleView {
     }
 
     /** A key typed into a tab, or the terminal's own answer: to the run, while it is going. */
-    @Subscribe
-    public void sent(TerminalScreen.Sent m) {
+    void sent(TerminalScreen.Sent m) {
         Console.Entry e = console.byAddress(m.terminal());
         if (e != null && e.running) {
             typed.send(new Typed(e.run, m.text()));
@@ -70,8 +68,7 @@ public final class ConsoleView {
     }
 
     /** A tab laid out at a new size: its pseudo-terminal is told, so the program lays its output out to it. */
-    @Subscribe
-    public void fitted(TerminalScreen.Fitted m) {
+    void fitted(TerminalScreen.Fitted m) {
         Console.Entry e = console.byAddress(m.terminal());
         if (e != null && e.running) {
             fitted.send(new Fitted(e.run, m.cols(), m.rows()));
@@ -79,16 +76,12 @@ public final class ConsoleView {
     }
 
     /** A tab's menu: Stop, Run again, Copy output, Close. */
-    @Subscribe
-    public void chosen(Tabs.Chosen m) {
-        if (!m.at().equals(console.address()) || !(m.item() instanceof Integer index)) {
-            return;
-        }
-        Console.Entry e = console.at(index);
+    void chosen(String action, int tab) {
+        Console.Entry e = console.at(tab);
         if (e == null) {
             return;
         }
-        switch (m.action()) {
+        switch (action) {
             case Console.STOP -> {
                 if (e.running) {
                     stop.send(new StopRun(e.run));
@@ -107,7 +100,7 @@ public final class ConsoleView {
                 console.close(e);
             }
             default -> {
-                // another action of another bar's: not this console's
+                // no other line is on the menu
             }
         }
     }

@@ -245,7 +245,8 @@ and a reply out), and **recipes** (a part built once and handed to whoever takes
 | File | What belongs in it |
 | --- | --- |
 | `Recipes.java` | **what this module builds.** One `@Provides` method per part; `TextEditorAppWiring`, which builds them and the components and jobs in order, is generated while it compiles. A part's phase is the latest phase of anything it takes, so there is none to declare. |
-| `View.java` | **the view**, a `@View`: run on the GUI thread in each frame, hearing the editor, its jobs and the widgets as messages; the editor's messages shown (`AddTab` is a tab) and the person's gestures told (`Open`, `Close`, `Save`). It decides nothing. |
+| `View.java` | **the view**, a `@View`: run on the GUI thread in each frame, hearing the editor as messages, and told by the flows what the widgets did and the jobs found; the editor's messages shown (`AddTab` is a tab) and the person's gestures told (`Open`, `Close`, `Save`). It decides nothing. |
+| `DocumentFlows.java`, `NavigatorFlows.java`, `OpenFlows.java`, `ConsoleFlows.java`, `RunFlows.java`, `WelcomeFlows.java` | **what the person does, as flows** (flows-first P6), a file per area: each starts on one widget by its address and tells the view, in the frame it happened. A request only that widget makes (a folder's listing, Welcome's tools, Run…'s check) is part of its flow. `AddressesTest` holds each address to the widget it names. |
 | `Requests.java` | **the views' requests to the jobs, as flows** (runtime flows plan F5): each request worked by its job and the answer told to the view that asked, in one place. A document's colours and format are keyed by its field, so a newer request cuts only that document's older one. |
 | `Closings.java` | **closing tabs, quitting and running, as flows on the editor's ledger** (runtime flows plan F6): each link a step of `Editor`, run on its ledger, so a step may still hold the run for the person or the disk. The framework asks the quit flow before a window closes by the address it starts on (`editor.quit`), as it asks a part by its name. |
 | `EditorTrips.java` | **the editor's own round trips to its jobs, as flows** (F6): reading a file, looking at a path, making one, bringing the session back and revealing a file. Each job's answer goes to one `Editor` step, and nothing else hears it. |
@@ -283,7 +284,7 @@ runs there but the view, which is presentation and nothing else (threading.md, T
 framework's logic lane and the view on the GUI thread, in each frame's widget tick; each handles one message at a
 time and owns its state outright, so there is no lock anywhere in the application. The editor's state is changed only
 by its declared steps, which the processor reads: a step that touches the disk, waits or reaches outside itself does
-not compile. A widget says what it did as a message, which the view hears in the frame the input arrived, and a key
+not compile. A widget says what it did as a message, which starts a flow that tells the view in the frame the input arrived, and a key
 chord or a menu item is declared with the message it sends, so nothing of the application's runs at the click. Every
 read and write of a file is a job on the offload lane, so a slow disk is a slow reply and never a frozen window (the
 lanes are named in the framework's `docs/threading.md`).

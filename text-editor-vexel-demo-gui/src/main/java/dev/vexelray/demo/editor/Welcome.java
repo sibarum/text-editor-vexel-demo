@@ -195,29 +195,9 @@ final class Welcome {
         kept.text(problem);
     }
 
-    /** Whether {@code address} is one of the two tool choices. */
-    boolean choosesTool(String address) {
-        return address.equals(java.address()) || address.equals(maven.address());
-    }
-
-    /** Whether {@code address} is the New file button. */
-    boolean newFile(String address) {
-        return address.equals(newFile.address());
-    }
-
-    /** Whether {@code address} is the Look again button. */
-    boolean looksAgain(String address) {
-        return address.equals(lookAgain.address());
-    }
-
     /** The tool choices: for a test. */
     Select<Optional<Tool>> javaSelect() {
         return java;
-    }
-
-    /** Whether {@code address} is one of Welcome's lists, whose rows open. */
-    boolean opens(String address) {
-        return address.equals(list.address()) || address.equals(repos.address());
     }
 
     /** The lists' addresses: for a test. */
@@ -227,6 +207,12 @@ final class Welcome {
 
     String reposAddress() {
         return repos.address();
+    }
+
+    /** What each control answers to, in the order {@link WelcomeFlows} names them: for a test. */
+    List<String> addresses() {
+        return List.of(list.address(), repos.address(), java.address(), maven.address(), lookAgain.address(),
+                newFile.address());
     }
 
     /** This window's tree: for a test. */

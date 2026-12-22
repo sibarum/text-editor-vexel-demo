@@ -77,11 +77,7 @@ import dev.vexelray.gui.core.input.ClaimScope;
 import dev.vexelray.gui.core.input.Menu;
 import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.keymap.Keymap;
-import dev.vexelray.gui.widget.Breadcrumb;
-import dev.vexelray.gui.widget.Button;
-import dev.vexelray.gui.widget.ListView;
 import dev.vexelray.gui.widget.Select;
-import dev.vexelray.gui.widget.Tabs;
 import dev.vexelray.gui.widget.TextField;
 import dev.vexelray.gui.widget.TreeView;
 import sibarum.atchung.Sender;
@@ -111,11 +107,11 @@ import java.util.Set;
  * <h2>Everything it hears is a message, in the frame</h2>
  *
  * <p>Every {@code @Subscribe} here is drained on the GUI thread, after input is dispatched and before layout: what the
- * editor and the jobs send, and what the widgets say they did (a tab selected, a tree's row clicked or its menu chosen,
- * a field's text changed). So a click is heard, and what the view writes about it drawn, in the frame the click
- * arrived, and the widgets, the {@link Workspace} and the {@link Navigator} are only ever touched here, with no lock.
- * A widget's messages carry its address, and every widget of a kind shares a topic, so each handler first asks which
- * of the view's widgets a message is about.
+ * editor and the jobs send. What the person did with a widget comes as a flow's told step instead ({@link DocumentFlows},
+ * {@link NavigatorFlows}, {@link OpenFlows}), in the same drain: each flow starts on its widget by its address, so no
+ * method here asks which widget a message is about. So a click is heard, and what the view writes about it drawn, in the
+ * frame the click arrived, and the widgets, the {@link Workspace} and the {@link Navigator} are only ever touched here,
+ * with no lock.
  *
  * <h2>Gestures are declared, not handled</h2>
  *
@@ -148,7 +144,6 @@ final class View {
     private final Sender<Edited> edited;
     private final Sender<Close> close;
     private final Sender<Save> save;
-    private final Sender<Listing> listing;
     private final Sender<Mark> mark;
     private final Sender<Check> check;
     private final Sender<Navigate> navigate;
@@ -237,7 +232,7 @@ final class View {
 
     View(Gui gui, Keymap keys, Ui ui, Sender<Open> open, Sender<Go> go, Sender<Fronted> fronted,
          Sender<Edited> edited, Sender<Close> close, Sender<Save> save,
-         Sender<Listing> listing, Sender<Mark> mark, Sender<Check> check, Sender<Navigate> navigate,
+         Sender<Mark> mark, Sender<Check> check, Sender<Navigate> navigate,
          Sender<Format> format, Sender<TreeView.Children> children,
          Sender<Intent> intents, Sender<Picture> picture, Sender<Add> add, Sender<NewScratch> newScratch,
          Sender<ScratchesWanted> scratchesWanted, Sender<Relocate> relocate,
@@ -274,7 +269,6 @@ final class View {
         this.edited = edited;
         this.close = close;
         this.save = save;
-        this.listing = listing;
         this.mark = mark;
         this.check = check;
         this.navigate = navigate;
@@ -347,11 +341,6 @@ final class View {
 
     private void command(Keymap keys, String id, String label, Command command, Shortcut... chords) {
         keys.action(id, label, chords).sends(intents, new Intent(command));
-    }
-
-    @Subscribe
-    public void intent(Intent intent) {
-        intent.command().on(this);
     }
 
     // ------------------------------------------------------------------ what the editor says
@@ -553,27 +542,32 @@ final class View {
 
     // ------------------------------------------------------------------ what the jobs answer
 
-    void listed(Listed m) {
-        if (m.tree().equals(nav.treeAddress())) {
-            children.send(nav.children(m));
-            inks.send(nav.inks(m));
-            nav.listed();
-            if (m.roots() && m.dir().equals(nav.folder())) {
-                ui.newMenu(true, m.inProject(), intents);
-                wantGit();   // the folder shown, listed again: what git says of it may have changed too
-                wantProjectCheck();   // and which of its Pontif files compile
-                if (m.inProject()) {
-                    index(m.dir(), false);   // and its project's index, which Symbols reads, may have too
-                }
+    /** A level of the files, listed. */
+    void filesListed(Listed m) {
+        children.send(nav.children(m));
+        inks.send(nav.inks(m));
+        nav.listed();
+        if (m.roots() && m.dir().equals(nav.folder())) {
+            ui.newMenu(true, m.inProject(), intents);
+            wantGit();   // the folder shown, listed again: what git says of it may have changed too
+            wantProjectCheck();   // and which of its Pontif files compile
+            if (m.inProject()) {
+                index(m.dir(), false);   // and its project's index, which Symbols reads, may have too
             }
-            nav.around(m);   // which of the path's folders a project is around, for their menus
-        } else if (m.tree().equals(nav.picker().treeAddress())) {
-            children.send(nav.picker().children(m));
-            nav.around(m);   // in Open, the path ends where its tree starts
-        } else if (m.tree().equals(nav.scratchAddress())) {
-            children.send(nav.scratchChildren(m));
-            nav.scratchListed();
         }
+        nav.around(m);   // which of the path's folders a project is around, for their menus
+    }
+
+    /** A level of Open's tree, listed. */
+    void foldersListed(Listed m) {
+        children.send(nav.picker().children(m));
+        nav.around(m);   // in Open, the path ends where its tree starts
+    }
+
+    /** A level of the scratches, listed. */
+    void scratchesListed(Listed m) {
+        children.send(nav.scratchChildren(m));
+        nav.scratchListed();
     }
 
     /**
@@ -893,7 +887,7 @@ final class View {
     }
 
     /** Ask {@code FindSymbols} what {@code typed} names in the project the folder shown is in. */
-    private void askSymbols(String typed) {
+    void askSymbols(String typed) {
         Path in = nav.folder();
         if (in != null) {
             symbolsWanted.send(new SymbolsWanted(in, typed, ++symbolsAsked));
@@ -916,27 +910,16 @@ final class View {
         }
     }
 
-    /** Enter on a row of Symbols, or a double click: go to it. */
-    @Subscribe
-    public void symbolActivated(ListView.Activated m) {
-        if (m.list().equals(nav.symbolListAddress()) && m.item() instanceof Declaration d) {
-            goToSymbol(d);
-        }
-    }
-
-    /** A click on a row of Symbols: go to it. */
-    @Subscribe
-    public void symbolClicked(ListView.Clicked m) {
-        if (m.list().equals(nav.symbolListAddress()) && m.item() instanceof Declaration d) {
-            goToSymbol(d);
-        }
+    /** Enter in Symbols' field: go to the row it has selected. */
+    void goToChosenSymbol() {
+        goToSymbol(nav.symbolChosen());
     }
 
     /**
      * Go to {@code d}: its file opened, or fronted, with its name selected once its text is there; and the files back,
      * as picking ends Open. Ctrl+T comes back to what was typed.
      */
-    private void goToSymbol(Declaration d) {
+    void goToSymbol(Declaration d) {
         if (d == null) {
             return;
         }
@@ -966,9 +949,8 @@ final class View {
      * The bar's selection moved: the editor hears which file is in front, and the status line its format and where
      * its caret is.
      */
-    @Subscribe
-    public void tabSelected(Tabs.Selected m) {
-        Buffer b = m.tabs().equals(ws.address()) ? ws.at(m.index()) : null;
+    void tabFronted(int index) {
+        Buffer b = ws.at(index);
         if (b != null && b.id != front) {
             front = b.id;
             ui.language(b.language());
@@ -979,40 +961,30 @@ final class View {
     }
 
     /** One of the tab menu's actions. */
-    @Subscribe
-    public void tabChosen(Tabs.Chosen m) {
-        Buffer b = m.at().equals(ws.address()) && m.item() instanceof Integer i ? ws.at(i) : null;
+    void tabChosen(String action, int tab) {
+        Buffer b = ws.at(tab);
         if (b == null) {
             return;
         }
-        if (m.action().equals(Workspace.SAVE)) {
+        if (action.equals(Workspace.SAVE)) {
             save(b);
-        } else if (m.action().equals(Workspace.CLOSE)) {
+        } else if (action.equals(Workspace.CLOSE)) {
             close(List.of(b));
-        } else if (m.action().equals(Workspace.CLOSE_OTHERS)) {
+        } else if (action.equals(Workspace.CLOSE_OTHERS)) {
             List<Buffer> rest = new ArrayList<>(ws.all());
             rest.remove(b);
             close(rest);
-        } else if (m.action().equals(Workspace.CLOSE_ALL)) {
+        } else if (action.equals(Workspace.CLOSE_ALL)) {
             close(ws.all());
-        } else if (m.action().equals(Workspace.REVEAL)) {
+        } else if (action.equals(Workspace.REVEAL)) {
             revealAsked.send(new RevealAsked(b.path));   // the editor shows its project, then says to reveal it
-        } else if (m.action().equals(Workspace.FORMAT)) {
+        } else if (action.equals(Workspace.FORMAT)) {
             toggleFormatted(b);
         }
     }
 
     /** A document's text changed: whether it is now unsaved, and its colours. */
-    @Subscribe
-    public void fieldChanged(TextField.Changed m) {
-        if (m.field().equals(nav.pathAddress())) {
-            nav.pathEdited(m.text());
-            return;
-        }
-        if (m.field().equals(nav.symbolFieldAddress())) {
-            askSymbols(m.text());
-            return;
-        }
+    void typed(TextField.Changed m) {
         Buffer b = ws.byField(m.field());
         if (b == null) {
             return;
@@ -1029,8 +1001,8 @@ final class View {
         }
     }
 
-    @Subscribe
-    public void fieldCaret(TextField.Caret m) {
+    /** The caret moved in a document: said on the status line, if it is the one in front. */
+    void caretMoved(TextField.Caret m) {
         Buffer b = ws.byField(m.field());
         if (b != null) {
             b.caret(m.line(), m.column());
@@ -1040,134 +1012,103 @@ final class View {
         }
     }
 
+    /** The path bar's text changed. */
+    void pathTyped(String text) {
+        nav.pathEdited(text);
+    }
+
+    /** Enter on a scratch's new name: moved there, or the field refused. */
+    void renamed(String name) {
+        Path from = nav.renaming();
+        Path to = nav.renamedTo(name);
+        if (from == null) {
+            return;
+        }
+        if (to == null) {
+            nav.refuseRename();
+        } else {
+            relocate.send(new Relocate(from, to, true));
+        }
+    }
+
     /**
      * The path bar was submitted: what the text names is the editor's call, unless a row's menu put the bar in mind of
      * something its extension cannot say, which goes with it.
      */
-    @Subscribe
-    public void fieldSubmitted(TextField.Submitted m) {
-        if (m.field().equals(nav.symbolFieldAddress())) {
-            goToSymbol(nav.symbolChosen());
+    void pathEntered(String typed) {
+        Made what = nav.naming();
+        Path from = nav.namingFrom();
+        String text = nav.submitted(typed);
+        if (text.isEmpty()) {
             return;
         }
-        if (m.field().equals(nav.renameAddress())) {
-            Path from = nav.renaming();
-            Path to = nav.renamedTo(m.text());
-            if (from == null) {
-                return;
-            }
-            if (to == null) {
-                nav.refuseRename();
-            } else {
-                relocate.send(new Relocate(from, to, true));
-            }
-            return;
-        }
-        if (m.field().equals(nav.pathAddress())) {
-            Made what = nav.naming();
-            Path from = nav.namingFrom();
-            String text = nav.submitted(m.text());
-            if (text.isEmpty()) {
-                return;
-            }
-            // The bar stays until the editor answers: what it shows ends it, and a refusal rings it.
-            pathAsked = true;
-            nav.submittedBar();
-            if (what == Made.FILE || what == Made.FOLDER) {
-                go.send(new Go(text));
-            } else {
-                add.send(new Add(text, what, Optional.ofNullable(from)));
-            }
-        }
-    }
-
-    /** The tree wants a level: ask {@code ListFolder}, or answer an empty top when no folder is shown yet. */
-    @Subscribe
-    public void treeWanted(TreeView.ChildrenWanted m) {
-        if (m.tree().equals(nav.picker().treeAddress())) {
-            // Open's top is the one folder it starts at, known already; the levels under it are a listing.
-            Listing wanted = nav.picker().wanted(m.parent());
-            if (wanted != null) {
-                listing.send(wanted);
-            } else {
-                children.send(nav.picker().top());
-            }
-            return;
-        }
-        if (m.tree().equals(nav.scratchAddress())) {
-            listing.send(nav.scratchesWanted(m.parent()));
-            return;
-        }
-        if (!m.tree().equals(nav.treeAddress())) {
-            return;
-        }
-        Listing wanted = nav.wanted(m.parent());
-        if (wanted != null) {
-            listing.send(wanted);
+        // The bar stays until the editor answers: what it shows ends it, and a refusal rings it.
+        pathAsked = true;
+        nav.submittedBar();
+        if (what == Made.FILE || what == Made.FOLDER) {
+            go.send(new Go(text));
         } else {
-            children.send(nav.nothing());
+            add.send(new Add(text, what, Optional.ofNullable(from)));
         }
     }
 
-    /** A file selected in the tree opens, and the keyboard stays in the tree, so walking it keeps walking. */
-    @Subscribe
-    public void treeSelected(TreeView.Selected m) {
-        boolean files = m.tree().equals(nav.treeAddress()) || m.tree().equals(nav.scratchAddress());
-        if (files && m.item() instanceof Path p && !nav.isFolder(p)) {
+    /** What to list for the files' level under {@code parent}, or an empty top when no folder is shown yet. */
+    Object filesWanted(Object parent) {
+        Listing wanted = nav.wanted(parent);
+        return wanted != null ? wanted : nav.nothing();
+    }
+
+    /** What to list for the scratches' level under {@code parent}. */
+    Listing scratchesWanted(Object parent) {
+        return nav.scratchesWanted(parent);
+    }
+
+    /** What to list for Open's level under {@code parent}, or its top: the one folder it starts at, known already. */
+    Object foldersWanted(Object parent) {
+        Listing wanted = nav.picker().wanted(parent);
+        return wanted != null ? wanted : nav.picker().top();
+    }
+
+    /** A tree's level that needed no listing. */
+    void given(TreeView.Children level) {
+        children.send(level);
+    }
+
+    /** A file selected in the files or the scratches opens, and the keyboard stays in the tree. */
+    void fileSelected(Path p) {
+        if (!nav.isFolder(p)) {
             open.send(new Open(p, false));
-        } else if (m.tree().equals(nav.picker().treeAddress())) {
-            picture();
         }
     }
 
-    /** The row under the pointer in Open's tree, or none: pictured. */
-    @Subscribe
-    public void treeHovered(TreeView.Hovered m) {
-        if (m.tree().equals(nav.picker().treeAddress())) {
-            treeHover = m.item() instanceof Path p ? p : null;
-            picture();
-        }
+    /** The row under the pointer in Open's tree, or null for none: pictured. */
+    void folderHovered(Path p) {
+        treeHover = p;
+        picture();
     }
 
-    /** Enter on a folder opens it in place; in Open, it picks it. */
-    @Subscribe
-    public void treeActivated(TreeView.Activated m) {
-        if (m.tree().equals(nav.treeAddress()) && m.item() instanceof Path p && nav.isFolder(p)) {
+    /** Enter on a folder of the files opens it in place. */
+    void fileActivated(Path p) {
+        if (nav.isFolder(p)) {
             nav.expand(p);
-        } else if (m.tree().equals(nav.scratchAddress()) && m.item() instanceof Path p && nav.isFolder(p)) {
+        }
+    }
+
+    /** Enter on a folder of scratches opens it in place. */
+    void scratchActivated(Path p) {
+        if (nav.isFolder(p)) {
             nav.expandScratch(p);
-        } else if (m.tree().equals(nav.picker().treeAddress()) && m.item() instanceof Path p) {
-            pick(p);
         }
     }
 
-    /** A click on a folder in Open picks it. In the files a click is a selection, heard as one. */
-    @Subscribe
-    public void treeClicked(TreeView.Clicked m) {
-        if (m.tree().equals(nav.picker().treeAddress()) && m.item() instanceof Path p) {
-            pick(p);
-        }
-    }
-
-    /** New scratch over the scratches: one made. Index this project: indexed. The path's pencil: the path bar. */
-    @Subscribe
-    public void buttonPressed(Button.Pressed m) {
-        if (m.button().equals(nav.newScratchAddress())) {
-            newScratch();
-        } else if (m.button().equals(nav.indexButtonAddress())) {
-            indexHere();
-        } else if (m.button().equals(nav.editAddress())) {
-            showNavigator(true);
-            nav.beginEdit();
-        }
+    /** The path's pencil: the path bar. */
+    void editPath() {
+        showNavigator(true);
+        nav.beginEdit();
     }
 
     /** The recent folder Open's drop-down has reached, or none: pictured before it is picked. */
-    @Subscribe
-    public void recentReached(Select.Changed m) {
-        if (!m.select().equals(nav.picker().recentAddress())) {
-            return;
-        }
+    void recentReached(Select.Changed m) {
         recentCursor = null;
         for (Object o : m.chosen()) {
             if (o instanceof Path p) {
@@ -1178,11 +1119,7 @@ final class View {
     }
 
     /** A recent folder picked in Open's drop-down; shut on nothing, it picks nothing. */
-    @Subscribe
-    public void recentPicked(Select.Committed m) {
-        if (!m.select().equals(nav.picker().recentAddress())) {
-            return;
-        }
+    void recentPicked(Select.Committed m) {
         for (Object o : m.chosen()) {
             if (o instanceof Path p) {
                 nav.picker().recentPicked();
@@ -1196,11 +1133,7 @@ final class View {
      * A folder above on the path: Open, its tree starting there, from the files a change of place the history takes
      * in; in Open, only a wider start, since that is browsing and nothing changes.
      */
-    @Subscribe
-    public void crumbPressed(Breadcrumb.Navigated m) {
-        if (!m.breadcrumb().equals(nav.crumbsAddress()) || !(m.item() instanceof Path p)) {
-            return;
-        }
+    void crumbPressed(Path p) {
         boolean wasOpen = nav.opened();
         if (!wasOpen) {
             entering();
@@ -1214,37 +1147,28 @@ final class View {
         picture();
     }
 
-    /** One of the menu actions of a folder on the path: as on its row. */
-    @Subscribe
-    public void crumbChosen(Breadcrumb.Chosen m) {
-        if (m.at().equals(nav.crumbsAddress()) && m.item() instanceof Path p) {
-            rowChosen(m.action(), p, true);
-        }
+    /** A folder's menu action, on the path or in Open. */
+    void folderChosen(String action, Path p) {
+        rowChosen(action, p, true);
     }
 
-    /** One of a row's menu actions. */
-    @Subscribe
-    public void treeChosen(TreeView.Chosen m) {
-        if (m.at().equals(nav.picker().treeAddress()) && m.item() instanceof Path p) {
-            rowChosen(m.action(), p, true);   // Open's rows are folders, with a folder's menu
-            return;
-        }
-        if (m.at().equals(nav.scratchAddress()) && m.item() instanceof Path p) {
-            // A file's row makes things beside it, in the folder it is in.
-            Path in = nav.isFolder(p) ? p : p.getParent();
-            if (m.action().equals(Navigator.NEW_SCRATCH)) {
-                newScratch.send(new NewScratch(Optional.of(in)));
-            } else if (m.action().equals(Navigator.NEW_FOLDER)) {
-                scratchFolderWanted.send(new ScratchFolderWanted(Optional.of(in)));
-            } else if (m.action().equals(Navigator.RENAME)) {
-                nav.beginRename(p);
-            } else if (m.action().equals(Navigator.COPY_PATH)) {
-                gui.clipboard().set(p.toString());
-            }
-            return;
-        }
-        if (m.at().equals(nav.treeAddress()) && m.item() instanceof Path p) {
-            rowChosen(m.action(), p, nav.isFolder(p));
+    /** A menu action of a row of the files. */
+    void fileChosen(String action, Path p) {
+        rowChosen(action, p, nav.isFolder(p));
+    }
+
+    /** A menu action of a row of the scratches. */
+    void scratchChosen(String action, Path p) {
+        // A file's row makes things beside it, in the folder it is in.
+        Path in = nav.isFolder(p) ? p : p.getParent();
+        if (action.equals(Navigator.NEW_SCRATCH)) {
+            newScratch.send(new NewScratch(Optional.of(in)));
+        } else if (action.equals(Navigator.NEW_FOLDER)) {
+            scratchFolderWanted.send(new ScratchFolderWanted(Optional.of(in)));
+        } else if (action.equals(Navigator.RENAME)) {
+            nav.beginRename(p);
+        } else if (action.equals(Navigator.COPY_PATH)) {
+            gui.clipboard().set(p.toString());
         }
     }
 
@@ -1374,9 +1298,8 @@ final class View {
      * A row dropped or pasted in the scratches' tree: moved there, if that is a move. The tree has drawn nothing for it;
      * the listing after the move does.
      */
-    @Subscribe
-    public void treePlaced(TreeView.Placed m) {
-        if (m.at().equals(nav.scratchAddress()) && m.item() instanceof Path p && m.effect() == DropEffect.MOVE) {
+    void scratchPlaced(Path p, TreeView.Placed m) {
+        if (m.effect() == DropEffect.MOVE) {
             Path to = nav.placedTo(p, m.where());
             if (to != null) {
                 relocate.send(new Relocate(p, to, true));
@@ -1384,13 +1307,12 @@ final class View {
         }
     }
 
-    @Subscribe
-    public void treeRevealed(TreeView.Revealed m) {
-        if (m.tree().equals(nav.treeAddress())) {
-            nav.revealed(m.item(), m.reached());
-        } else if (m.tree().equals(nav.scratchAddress())) {
-            nav.scratchRevealed(m.item(), m.reached());
-        }
+    void fileRevealed(TreeView.Revealed m) {
+        nav.revealed(m.item(), m.reached());
+    }
+
+    void scratchRevealed(TreeView.Revealed m) {
+        nav.scratchRevealed(m.item(), m.reached());
     }
 
     // ------------------------------------------------------------------ what the person did, by chord
@@ -1569,7 +1491,7 @@ final class View {
      * out from all of them each time rather than from whichever message came last, since leaving one control and
      * entering the next arrive as two messages in no promised order.
      */
-    private void picture() {
+    void picture() {
         boolean on = nav.opened() && ui.navigatorShown();
         ui.picturing(on);
         if (!on) {
@@ -1599,7 +1521,7 @@ final class View {
     }
 
     /** A folder picked in Open: the editor shows it, as if it were typed in the path bar, and that ends Open. */
-    private void pick(Path folder) {
+    void pick(Path folder) {
         go.send(new Go(folder.toString()));
     }
 
