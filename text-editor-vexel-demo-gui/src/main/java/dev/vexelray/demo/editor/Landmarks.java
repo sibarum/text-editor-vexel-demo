@@ -108,6 +108,8 @@ final class Landmarks {
     static final String WELCOME_LOOK_AGAIN = "welcome.look-again";
     /** Welcome's New file: a new, empty file in the main window, untitled until saved. */
     static final String WELCOME_NEW_FILE = "welcome.new-file";
+    /** Welcome's Open folder…: any folder, from the system's own picker, which no script can answer (FN-19). */
+    static final String WELCOME_OPEN_FOLDER = "welcome.open-folder";
 
     private Landmarks() {
     }

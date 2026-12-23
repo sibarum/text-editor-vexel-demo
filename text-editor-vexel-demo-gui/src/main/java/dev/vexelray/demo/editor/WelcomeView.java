@@ -7,9 +7,12 @@ import dev.vexelray.demo.editor.core.Messages.ToolsChosen;
 import dev.vexelray.demo.editor.core.Messages.ToolsFound;
 import dev.vexelray.demo.editor.core.Messages.ToolsKept;
 import dev.vexelray.runtime.api.Subscribe;
+import dev.vexelray.framework.core.PickFile;
+import dev.vexelray.framework.core.Picked;
 import dev.vexelray.framework.core.WindowCommand;
 import sibarum.atchung.Sender;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
 /**
@@ -24,13 +27,20 @@ import java.nio.file.Path;
 @dev.vexelray.runtime.api.View
 public final class WelcomeView {
 
+    /** The folder picker's question for Open folder…: the framework answers with the same id. */
+    static final long PICK = 0x3e1c_f01dL;
+
     private final Welcome welcome;
     private final Sender<OpenProject> open;
     private final Sender<WindowCommand> windows;
     private final Sender<NewFileAsked> newFile;
+    private final Sender<PickFile> pick;
+    /** Whether the picker is up. Welcome still takes presses behind it, and a second would queue a second picker. */
+    private boolean picking;
 
     public WelcomeView(Welcome welcome, Sender<OpenProject> open, Sender<WindowCommand> windows,
-                       Sender<NewFileAsked> newFile) {
+                       Sender<NewFileAsked> newFile, Sender<PickFile> pick) {
+        this.pick = pick;
         this.newFile = newFile;
         this.welcome = welcome;
         this.open = open;
@@ -68,6 +78,31 @@ public final class WelcomeView {
     void newFile() {
         newFile.send(new NewFileAsked());
         windows.send(WindowCommand.hide(Welcome.KEY));
+    }
+
+    /** Open folder…: the system's folder picker, wherever it likes to start, unless it is up already. */
+    void browse() {
+        if (!picking) {
+            picking = true;
+            pick.send(PickFile.folder(PICK, ""));
+        }
+    }
+
+    /** The folder picked, opened as one of the lists' is; cancelled, Welcome stays as it was. */
+    @Subscribe
+    public void picked(Picked m) {
+        if (m.id() != PICK) {
+            return;   // an untitled file's Save dialog: the editor's
+        }
+        picking = false;
+        if (m.isCancelled()) {
+            return;
+        }
+        try {
+            open(Path.of(m.path()).toAbsolutePath());
+        } catch (InvalidPathException e) {
+            // Not a path this platform can hold: nothing to open.
+        }
     }
 
     /**

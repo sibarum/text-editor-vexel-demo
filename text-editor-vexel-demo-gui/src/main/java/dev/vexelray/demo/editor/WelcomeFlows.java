@@ -26,6 +26,7 @@ final class WelcomeFlows {
     static final String MAVEN = "welcome.welcome.maven";
     static final String LOOK_AGAIN = "welcome.look-again";
     static final String NEW_FILE = "welcome.new-file";
+    static final String OPEN_FOLDER = "welcome.open-folder";
 
     private WelcomeFlows() {
     }
@@ -59,6 +60,13 @@ final class WelcomeFlows {
                 .retrigger(Retrigger.MANY);
     }
 
+    /** <b>Open folder…</b>: the system's folder picker, whose answer the view hears ({@link WelcomeView#picked}). */
+    static Flow browsing() {
+        return Flow.on(Button.Pressed.class, OPEN_FOLDER)
+                .then(Button.Pressed.class, Flow.tell(WelcomeView.class, WelcomeFlows::browse))
+                .retrigger(Retrigger.MANY);
+    }
+
     /** <b>A folder picked</b>, recent or a repository found, by Enter or a double-click: opened. */
     static Flow opening() {
         return Flow.on(ListView.Activated.class, RECENT).orOn(ListView.Activated.class, REPOS)
@@ -89,6 +97,10 @@ final class WelcomeFlows {
 
     static void newFile(WelcomeView view, Button.Pressed m) {
         view.newFile();
+    }
+
+    static void browse(WelcomeView view, Button.Pressed m) {
+        view.browse();
     }
 
     static void open(WelcomeView view, ListView.Activated m) {

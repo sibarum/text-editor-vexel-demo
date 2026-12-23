@@ -24,7 +24,8 @@ import java.util.Optional;
  * The Welcome window: what the IDE opens on when it is started with nothing named, while the main window stays hidden
  * ({@code @VexelApp(startsHidden)}). It lists the folders worked in lately, the last session's first, each its name
  * over where it is, then the git repositories found in the home folder as they are found ({@code ScanRepos}); Enter
- * or a double-click opens one in the main window. Closing it with nothing chosen quits.
+ * or a double-click opens one in the main window, and Open folder… any other, picked with the system's folder picker.
+ * Closing it with nothing chosen quits.
  *
  * <p>A {@code ListView}, which gives the arrows, Enter and a double-click with nothing written for them, as MainFrame's
  * Open window does. It holds no state of its own: the rows are the editor's {@code Welcome}, put in as they come. The
@@ -52,6 +53,7 @@ final class Welcome {
     private final Select<Optional<Tool>> java;
     private final Select<Optional<Tool>> maven;
     private final Button lookAgain;
+    private final Button openFolder;
     private final Button newFile;
     private final Node kept;
 
@@ -68,6 +70,8 @@ final class Welcome {
         maven = tool(Landmarks.WELCOME_MAVEN, "MAVEN_HOME");
         lookAgain = new Button(gui, "Look again").name("look-again");
         gui.landmark(Landmarks.WELCOME_LOOK_AGAIN, lookAgain.node());
+        openFolder = new Button(gui, "Open folder…").name("open-folder");
+        gui.landmark(Landmarks.WELCOME_OPEN_FOLDER, openFolder.node());
         newFile = new Button(gui, "New file").name("new-file");
         gui.landmark(Landmarks.WELCOME_NEW_FILE, newFile.node());
         kept = gui.text("").font(Type.UI).textSize(Type.SMALL).textColor(Role.DANGER).wordWrap(true)
@@ -81,7 +85,7 @@ final class Welcome {
                 .corner(Type.CORNER)
                 .border(Type.RULE, Look.RIM)
                 .children(gui.row().width(Length.FILL).alignItems(AlignItems.CENTER).gap(Type.TIGHT).children(
-                                label("Recent"), gui.box().width(Length.grow(1f)), newFile.node()),
+                                label("Recent"), gui.box().width(Length.grow(1f)), openFolder.node(), newFile.node()),
                         list.node(),
                         label("Git repositories in your home folder"), repos.node(), note,
                         gui.row().width(Length.FILL).alignItems(AlignItems.CENTER).gap(Type.TIGHT).children(
@@ -198,6 +202,11 @@ final class Welcome {
     /** The tool choices: for a test. */
     Select<Optional<Tool>> javaSelect() {
         return java;
+    }
+
+    /** Open folder…'s address: for a test. */
+    String openFolderAddress() {
+        return openFolder.address();
     }
 
     /** The lists' addresses: for a test. */

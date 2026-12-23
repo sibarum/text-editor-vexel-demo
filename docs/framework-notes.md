@@ -256,6 +256,9 @@ background (`CLAUDECODE`), whose own windows are cloaked and never focused, stil
 desktop, in front, with the keyboard. So the live check stopped before Ctrl+S, and the save itself is held only by
 `EditorTest`, which publishes the `Picked` a dialog would.
 
+Welcome's Open folder… (2026-12-23) is the same: its live check stops at the button being there, and what a press and an
+answer do is held by `ViewTest`.
+
 What the framework could do: under automation, answer `PickFile` from the driving socket instead of opening NFD (an
 ottermate verb, `pick <path>` or `pick cancel`, for the next request), as the modals already are trees a script can
 press; and in a background run never open a native picker at all, answering a cancel and logging why, rather than

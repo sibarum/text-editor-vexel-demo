@@ -88,6 +88,10 @@ class ViewTest {
         throw new AssertionError("asked unexpectedly: " + modal.title());
     };
 
+    /** How this test answers a file picker: by default, cancelled. */
+    private volatile java.util.function.BiConsumer<PickFile, Sender<Picked>> picker =
+            (request, picked) -> picked.send(Picked.cancelled(request.id()));
+
     /** The application's home, in this test's folder: the scratches go beside the settings, so they are made here. */
     private static final String HOME = TextEditor.APP + ".home";
 
@@ -118,6 +122,38 @@ class ViewTest {
         assertEquals(List.of(new Messages.OpenProject(a)), told);
     }
 
+    /**
+     * Open folder… asks the system's picker, once while it is up; the folder picked is the editor's to open, and a
+     * cancel, or the answer to somebody else's picker, opens nothing.
+     */
+    @org.junit.jupiter.api.Test
+    void openFolderInWelcomeAsksThePickerAndTellsTheEditorTheFolder() throws InterruptedException {
+        Path a = dir.resolve("a").toAbsolutePath();
+        List<PickFile> asked = new CopyOnWriteArrayList<>();
+        picker = (request, picked) -> asked.add(request);   // up until the test answers
+        List<Messages.OpenProject> told = new CopyOnWriteArrayList<>();
+        shell.bus().subscribe(Messages.OPEN_PROJECT_TOPIC, told::add);
+        List<Button.Pressed> presses = new CopyOnWriteArrayList<>();
+        told("WelcomeFlows.browsing", "browse", Button.Pressed.class, presses::add);
+        Button.Pressed press = new Button.Pressed(wiring.welcome().openFolderAddress());
+
+        shell.bus().publish(Button.PRESSED, press);
+        shell.bus().publish(Button.PRESSED, press);
+        eventually("the picker, and both presses", () -> !asked.isEmpty() && presses.size() == 2);
+        VexelApplication.frame(shell);
+        shell.bus().publish(Picked.TOPIC, new Picked(7, dir.toString()));
+        shell.bus().publish(Picked.TOPIC, Picked.cancelled(WelcomeView.PICK));
+        VexelApplication.frame(shell);
+        shell.bus().publish(Button.PRESSED, press);
+        eventually("the picker again, after a cancel", () -> asked.size() > 1);
+        shell.bus().publish(Picked.TOPIC, new Picked(WelcomeView.PICK, a.toString()));
+        eventually("the folder told", () -> !told.isEmpty());
+
+        PickFile folder = PickFile.folder(WelcomeView.PICK, "");
+        assertEquals(List.of(folder, folder), asked, "a press while it is up asks nothing");
+        assertEquals(List.of(new Messages.OpenProject(a)), told);
+    }
+
     /** The tools found are offered after the environment's own, the chosen one showing; a choice is sent to be kept. */
     @org.junit.jupiter.api.Test
     void aToolChosenInWelcomeIsSentToBeKept() throws InterruptedException {
@@ -141,7 +177,7 @@ class ViewTest {
         assertEquals(List.of(new Messages.ToolsChosen(java.util.Optional.of(jdk), java.util.Optional.of(mvn))), kept);
     }
 
-    /** Dialogs that answer a question with {@link #answer}, and cancel every file picker. */
+    /** Dialogs that answer a question with {@link #answer}, and a file picker with {@link #picker}. */
     private final class Answering implements Dialogs {
 
         @Override
@@ -151,7 +187,7 @@ class ViewTest {
 
         @Override
         public void pick(PickFile request, Sender<Picked> picked) {
-            picked.send(Picked.cancelled(request.id()));
+            picker.accept(request, picked);
         }
     }
 

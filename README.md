@@ -46,7 +46,11 @@ environment's own. **Look again** looks for them again. To a script: `welcome.ja
 looking for repositories again: for another folder, or to change Run with. A folder chosen there is shown as the path
 bar shows one, the tabs left open; closing it changes nothing. To a script it is `menu.welcome`.
 
-**New file**, at the top of Welcome, opens a new, empty `Untitled.txt`. At start the main window is about that file
+**Open folder…**, at the top of Welcome, picks any other folder with the system's folder picker, and opens it as one
+from the lists is; cancelled, Welcome stays as it was. To a script the button is `welcome.open-folder`; the picker
+cannot be driven (FN-19).
+
+**New file**, beside it, opens a new, empty `Untitled.txt`. At start the main window is about that file
 alone, as when the command line names one: no navigator, and nothing of the last session brought back or kept. From
 Welcome… it is one more tab. The file is a scratch kept out of sight (`.untitled` among the scratches), so closed
 empty it goes. Its first **Ctrl+S** opens the native Save dialog, in the folder shown or the home folder, with the
@@ -172,9 +176,9 @@ keyboard in the tree. A tab's menu has Save, Close, Close others, Close all and 
 around it) and selects its row there. A bullet in
 front of a tab's name means unsaved changes; closing anything unsaved asks first, and so does quitting.
 
-There is no file dialog for opening, by choice: the path bar is the whole of "open", and it works the same in a test as
-in use. The one native picker is the Save dialog of a new file's first save (Welcome's New file), the framework's
-`PickFile`, answered by `Picked`.
+There is no file dialog for opening in the main window, by choice: the path bar is the whole of "open" there, and it
+works the same in a test as in use. The two native pickers are Welcome's Open folder… and the Save dialog of a new
+file's first save (Welcome's New file), both the framework's `PickFile`, answered by `Picked`.
 
 ### Running things
 
